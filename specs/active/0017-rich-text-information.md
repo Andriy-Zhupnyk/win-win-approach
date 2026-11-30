@@ -1,6 +1,6 @@
 # 0017 — Rich text for the Information page
 
-**Status:** Backlog
+**Status:** Active
 **Depends on:** 0005, 0007 (0016 recommended first)
 
 ## Context / why

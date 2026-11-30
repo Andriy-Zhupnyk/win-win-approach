@@ -1,13 +1,13 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   createVersionAction,
   type CreateVersionState,
 } from "@/app/[locale]/admin/actions";
+import { RichTextEditor } from "@/components/rich-text-editor";
 import {
-  BODY_MAX_LENGTH,
   TITLE_MAX_LENGTH,
   VERSION_LABEL_MAX_LENGTH,
 } from "@/lib/information-limits";
@@ -23,6 +23,14 @@ export function AdminVersionForm() {
   >(createVersionAction, {});
   const t = useTranslations("admin.form");
   const locale = useLocale();
+  // The editors keep their own content; remount them (empty) after a
+  // successful save, like the plain inputs are reset by the form.
+  const [seen, setSeen] = useState(state);
+  const [editorKey, setEditorKey] = useState(0);
+  if (seen !== state) {
+    setSeen(state);
+    if (state.success) setEditorKey((k) => k + 1);
+  }
 
   return (
     <form action={formAction} className="flex w-full flex-col gap-3">
@@ -48,16 +56,13 @@ export function AdminVersionForm() {
           className={inputClass}
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm">
-        {t("body")}
-        <textarea
-          name="body"
-          rows={8}
-          maxLength={BODY_MAX_LENGTH}
-          defaultValue={state.values?.body}
-          className={`${inputClass} font-mono`}
-        />
-      </label>
+      <RichTextEditor
+        key={`body-${editorKey}`}
+        name="body"
+        label={t("body")}
+        defaultValue={state.values?.body}
+        testId="editor-body"
+      />
       <p className="text-xs text-zinc-500 dark:text-zinc-400">{t("ukHint")}</p>
       <label className="flex flex-col gap-1 text-sm">
         {t("titleUk")}
@@ -69,16 +74,13 @@ export function AdminVersionForm() {
           className={inputClass}
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm">
-        {t("bodyUk")}
-        <textarea
-          name="bodyUk"
-          rows={8}
-          maxLength={BODY_MAX_LENGTH}
-          defaultValue={state.values?.bodyUk}
-          className={`${inputClass} font-mono`}
-        />
-      </label>
+      <RichTextEditor
+        key={`bodyUk-${editorKey}`}
+        name="bodyUk"
+        label={t("bodyUk")}
+        defaultValue={state.values?.bodyUk}
+        testId="editor-bodyUk"
+      />
       {state.error ? (
         <p role="alert" className="text-sm text-red-600">
           {state.error}

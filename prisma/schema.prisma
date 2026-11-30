@@ -35,6 +35,14 @@ enum InformationStatus {
   ARCHIVED
 }
 
+/// Format of InformationVersion.body/bodyUk (spec 0017): PLAIN is paragraphs of
+/// text separated by blank lines (all pre-existing content); HTML is rich text
+/// that is sanitized on save and on render (lib/rich-text.ts).
+enum BodyFormat {
+  PLAIN
+  HTML
+}
+
 enum ProposalStatus {
   PENDING
   ACCEPTED
@@ -124,7 +132,9 @@ model InformationVersion {
   body         String
   titleUk      String?
   bodyUk       String?
-  status       InformationStatus  @default(DRAFT)
+  // Shared by body and bodyUk (spec 0017).
+  bodyFormat   BodyFormat         @default(PLAIN)
+  status      InformationStatus  @default(DRAFT)
   publishedAt  DateTime?
   authorId     String
   author       User               @relation("InformationVersionAuthor", fields: [authorId], references: [id])

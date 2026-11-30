@@ -22,15 +22,24 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: /admin\.spec\.ts/,
+      testIgnore: /(admin|rich-text)\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
     },
     {
       // Replaces the single PUBLISHED Information version, so it must not
       // overlap with the specs that read it: run after the project above.
       name: "chromium-admin",
-      testMatch: /admin\.spec\.ts/,
+      testMatch: /admin\.spec\.ts$/,
       dependencies: ["chromium"],
+      fullyParallel: false,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // Spec 0017: also replaces the single PUBLISHED version, so it must not
+      // overlap with admin.spec.ts either: run after it.
+      name: "chromium-rich-text",
+      testMatch: /rich-text\.spec\.ts$/,
+      dependencies: ["chromium-admin"],
       fullyParallel: false,
       use: { ...devices["Desktop Chrome"] },
     },

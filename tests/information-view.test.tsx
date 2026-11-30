@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import { InformationStatus } from "@prisma/client";
+import { BodyFormat, InformationStatus } from "@prisma/client";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import messages from "@/messages/en.json";
@@ -18,14 +18,21 @@ const version: LocalizedVersion = {
   versionLabel: "GS 0.1",
   title: "General Statement",
   body: "First paragraph.\n\nSecond paragraph.",
+  bodyFormat: BodyFormat.PLAIN,
   status: InformationStatus.ARCHIVED,
   publishedAt: new Date("2026-08-15T12:00:00Z"),
 };
 
-function renderView(isCurrent: boolean) {
+function renderView(
+  isCurrent: boolean,
+  overrides: Partial<LocalizedVersion> = {},
+) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <InformationView version={version} isCurrent={isCurrent} />
+      <InformationView
+        version={{ ...version, ...overrides }}
+        isCurrent={isCurrent}
+      />
     </NextIntlClientProvider>,
   );
 }
@@ -53,5 +60,34 @@ describe("InformationView", () => {
     expect(
       screen.getByRole("link", { name: "View the current version" }),
     ).toBeInTheDocument();
+  });
+
+  it("renders PLAIN bodies as text, never as HTML", () => {
+    renderView(true, { body: "<b>not bold</b>\n\n<script>x</script>" });
+    expect(screen.getByText("<b>not bold</b>")).toBeInTheDocument();
+    expect(screen.queryByTestId("rich-content")).not.toBeInTheDocument();
+  });
+
+  it("renders HTML bodies inside the rich content scope", () => {
+    renderView(true, {
+      bodyFormat: BodyFormat.HTML,
+      body: '<h2>Sub</h2><p class="rt-align-center">Hi <strong>there</strong></p>',
+    });
+    const scope = screen.getByTestId("rich-content");
+    expect(scope).toHaveClass("rich-content");
+    expect(scope.querySelector("h2")).toHaveTextContent("Sub");
+    expect(scope.querySelector("p.rt-align-center strong")).toHaveTextContent(
+      "there",
+    );
+  });
+
+  it("sanitizes HTML bodies again on render (rows written by other paths)", () => {
+    renderView(true, {
+      bodyFormat: BodyFormat.HTML,
+      body: '<p onclick="x()" style="color:red">ok</p><script>window.__x=1</script><iframe src="https://e.com"></iframe><a href="javascript:alert(1)">l</a><img src=x onerror="window.__x=1">',
+    });
+    const scope = screen.getByTestId("rich-content");
+    expect(scope.innerHTML).toBe('<p>ok</p><a rel="noopener noreferrer">l</a>');
+    expect(scope.querySelector("script, iframe, img")).toBeNull();
   });
 });
