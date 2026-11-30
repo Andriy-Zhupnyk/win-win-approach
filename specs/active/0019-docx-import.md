@@ -1,6 +1,6 @@
 # 0019 — Import a Word (.docx) file into the editor
 
-**Status:** Backlog
+**Status:** Active
 **Depends on:** 0017, 0018
 
 ## Context / why

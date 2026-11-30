@@ -5,12 +5,14 @@ import { useLocale, useTranslations } from "next-intl";
 import { Placeholder } from "@tiptap/extension-placeholder";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
+import { importDocxAction } from "@/app/[locale]/admin/docx-actions";
 import { uploadImageAction } from "@/app/[locale]/admin/image-actions";
 import {
   RichTextBlocks,
   RtImage,
   RtStyle,
 } from "@/components/rich-text-extensions";
+import { DOCX_MAX_BYTES, DOCX_MAX_MB } from "@/lib/docx-limits";
 import {
   IMAGE_ALT_MAX_LENGTH,
   IMAGE_MAX_BYTES,
@@ -61,6 +63,13 @@ export function RichTextEditor({ name, label, defaultValue, testId }: Props) {
   const [uploading, setUploading] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Spec 0019: Word import. `docxPending` is a chosen file waiting for the
+  // administrator to confirm that the current content is replaced.
+  const docxInputId = useId();
+  const [docxPending, setDocxPending] = useState<File | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importWarning, setImportWarning] = useState<string | null>(null);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -245,6 +254,44 @@ export function RichTextEditor({ name, label, defaultValue, testId }: Props) {
     }
   };
 
+  const runImport = async (file: File) => {
+    setDocxPending(null);
+    setImporting(true);
+    setImportError(null);
+    setImportWarning(null);
+    try {
+      const formData = new FormData();
+      formData.set("file", file);
+      formData.set("locale", locale);
+      const result = await importDocxAction(formData);
+      if ("error" in result) {
+        setImportError(result.error);
+        return;
+      }
+      // Into the editor for review only: nothing is saved or published here.
+      editor.commands.setContent(result.html, { emitUpdate: true });
+      if (result.warnings > 0) setImportWarning(t("importWarning"));
+    } catch {
+      setImportError(tErrors("docxFailed"));
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const chooseDocx = (file: File | undefined) => {
+    if (!file) return;
+    setNotice(null);
+    setImportError(null);
+    setImportWarning(null);
+    if (file.size > DOCX_MAX_BYTES) {
+      setImportError(tErrors("docxTooLarge", { max: DOCX_MAX_MB }));
+      return;
+    }
+    // Replacing existing content needs an explicit confirmation.
+    if (editor.isEmpty) void runImport(file);
+    else setDocxPending(file);
+  };
+
   const setLink = () => {
     const previous = editor.getAttributes("link").href as string | undefined;
     const url = window.prompt(t("linkPrompt"), previous ?? "https://");
@@ -367,6 +414,13 @@ export function RichTextEditor({ name, label, defaultValue, testId }: Props) {
             uploading,
           )}
           {btn(
+            "importDocx",
+            () => document.getElementById(docxInputId)?.click(),
+            "W",
+            undefined,
+            importing,
+          )}
+          {btn(
             "clearFormatting",
             () => run().unsetAllMarks().clearNodes().setRtAlign(null).run(),
             "Tx",
@@ -400,6 +454,65 @@ export function RichTextEditor({ name, label, defaultValue, testId }: Props) {
             e.target.value = "";
           }}
         />
+        <input
+          id={docxInputId}
+          type="file"
+          accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          className="sr-only"
+          tabIndex={-1}
+          aria-label={t("importDocxFile")}
+          data-testid={`${testId}-docx-file`}
+          onChange={(e) => {
+            chooseDocx(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+        <p className="px-2 pt-1 text-xs text-zinc-500 dark:text-zinc-400">
+          {t("importDocxHint", { mb: DOCX_MAX_MB })}
+        </p>
+        {docxPending ? (
+          <div
+            role="group"
+            aria-label={t("importConfirmTitle")}
+            className="flex flex-col gap-2 border-b border-zinc-300 p-2 dark:border-zinc-700"
+          >
+            <p>{t("importConfirm", { name: docxPending.name })}</p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className={buttonClass}
+                onClick={() => void runImport(docxPending)}
+              >
+                {t("importConfirmYes")}
+              </button>
+              <button
+                type="button"
+                className={buttonClass}
+                onClick={() => setDocxPending(null)}
+              >
+                {t("importCancel")}
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {importing ? (
+          <p role="status" className="px-2 py-1 text-sm">
+            {t("importing")}
+          </p>
+        ) : null}
+        {importError ? (
+          <p role="alert" className="px-2 py-1 text-sm text-red-600">
+            {importError}
+          </p>
+        ) : null}
+        {importWarning ? (
+          <p
+            role="status"
+            className="px-2 py-1 text-sm text-amber-700 dark:text-amber-400"
+          >
+            {importWarning}
+          </p>
+        ) : null}
         {pending ? (
           <div
             role="group"
