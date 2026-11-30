@@ -13,7 +13,7 @@ export default async function Home() {
   if (!version) {
     const t = await getTranslations("information");
     return (
-      <main className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+      <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 sm:px-6 text-center">
         <h1 className="text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
           {t("emptyHeading")}
         </h1>

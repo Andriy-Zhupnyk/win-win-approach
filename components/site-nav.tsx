@@ -17,6 +17,10 @@ import { LocaleSwitcher } from "@/components/locale-switcher";
 // hooks) because this is an `async function` component — `eslint-
 // plugin-react-hooks` flags hook calls there even though next-intl
 // supports it, so the async APIs sidestep that without disabling the rule.
+// Spec 0016: the links wrap onto a second row on narrow screens (CSS only),
+// and every interactive item is at least 40px tall below the `sm` breakpoint.
+const TAP = "inline-flex min-h-10 items-center sm:min-h-0";
+
 export async function SiteNav() {
   const session = await auth();
   const user = session?.user;
@@ -25,35 +29,50 @@ export async function SiteNav() {
   const locale = await getLocale();
 
   return (
-    <nav className="flex items-center justify-between border-b border-zinc-200 px-6 py-3 text-sm dark:border-zinc-800">
-      <Link href="/" className="font-semibold text-zinc-900 dark:text-zinc-50">
+    <nav className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-zinc-200 px-4 py-2 text-sm sm:px-6 sm:py-3 dark:border-zinc-800">
+      <Link
+        href="/"
+        className={`${TAP} font-semibold text-zinc-900 dark:text-zinc-50`}
+      >
         {common("siteName")}
       </Link>
-      <div className="flex items-center gap-4">
-        <Link href="/discussion">{t("discussion")}</Link>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-0">
+        <Link href="/discussion" className={TAP}>
+          {t("discussion")}
+        </Link>
         {user ? (
           <>
-            <span className="text-zinc-500 dark:text-zinc-400">
+            <span className="min-w-0 text-zinc-500 [overflow-wrap:anywhere] dark:text-zinc-400">
               {user.name ?? user.email}
             </span>
             {can(session, ["MEMBER", "EXPERT"]) ? (
-              <Link href="/proposals">{t("proposals")}</Link>
+              <Link href="/proposals" className={TAP}>
+                {t("proposals")}
+              </Link>
             ) : null}
-            <Link href="/account">{t("account")}</Link>
+            <Link href="/account" className={TAP}>
+              {t("account")}
+            </Link>
             {can(session, ["ADMIN"]) ? (
-              <Link href="/admin">{t("admin")}</Link>
+              <Link href="/admin" className={TAP}>
+                {t("admin")}
+              </Link>
             ) : null}
             <form action={logoutAction}>
               <input type="hidden" name="locale" value={locale} />
-              <button type="submit" className="underline">
+              <button type="submit" className={`${TAP} underline`}>
                 {t("logout")}
               </button>
             </form>
           </>
         ) : (
           <>
-            <Link href="/login">{t("login")}</Link>
-            <Link href="/register">{t("register")}</Link>
+            <Link href="/login" className={TAP}>
+              {t("login")}
+            </Link>
+            <Link href="/register" className={TAP}>
+              {t("register")}
+            </Link>
           </>
         )}
         <LocaleSwitcher />

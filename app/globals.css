@@ -22,3 +22,9 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Spec 0016: long words, URLs and email addresses wrap instead of widening
+   the page. */
+main {
+  overflow-wrap: anywhere;
+}

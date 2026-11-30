@@ -18,7 +18,7 @@ export function InformationView({
   const paragraphs = version.body.split(/\n{2,}/).filter(Boolean);
 
   return (
-    <article className="mx-auto w-full max-w-3xl px-6 py-10">
+    <article className="mx-auto w-full max-w-3xl px-4 sm:px-6 py-8 sm:py-10">
       {isCurrent ? null : (
         <div
           role="note"
@@ -42,17 +42,17 @@ export function InformationView({
             })}`
           : null}
       </p>
-      <h1 className="mt-1 text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+      <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
         {version.title}
       </h1>
-      <div className="mt-6 space-y-4 text-zinc-700 dark:text-zinc-300">
+      <div className="mt-6 space-y-4 text-base leading-relaxed text-zinc-700 dark:text-zinc-300">
         {paragraphs.map((paragraph, index) => (
           <p key={index} className="whitespace-pre-line">
             {paragraph}
           </p>
         ))}
       </div>
-      <p className="mt-10 flex gap-4 text-sm">
+      <p className="mt-10 flex flex-wrap gap-x-4 gap-y-2 text-sm">
         {isCurrent ? (
           <Link href="/information/versions" className="underline">
             {t("versionHistory")}

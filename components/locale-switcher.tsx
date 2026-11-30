@@ -16,7 +16,7 @@ export function LocaleSwitcher() {
   const t = useTranslations("localeSwitcher");
 
   return (
-    <nav aria-label={t("label")} className="flex items-center gap-2">
+    <nav aria-label={t("label")} className="flex items-center gap-1">
       {routing.locales.map((locale) => (
         <Link
           key={locale}
@@ -25,8 +25,8 @@ export function LocaleSwitcher() {
           aria-current={locale === activeLocale ? "true" : undefined}
           className={
             locale === activeLocale
-              ? "font-semibold text-zinc-900 underline dark:text-zinc-50"
-              : "text-zinc-500 hover:underline dark:text-zinc-400"
+              ? "inline-flex min-h-10 min-w-10 items-center justify-center font-semibold text-zinc-900 underline sm:min-h-0 sm:min-w-0 dark:text-zinc-50"
+              : "inline-flex min-h-10 min-w-10 items-center justify-center text-zinc-500 hover:underline sm:min-h-0 sm:min-w-0 dark:text-zinc-400"
           }
         >
           {locale.toUpperCase()}
