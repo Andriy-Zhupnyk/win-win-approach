@@ -101,9 +101,9 @@ for (const { code, messages } of LOCALES) {
 
     await page.getByLabel(m.form.versionLabel).fill(label);
     await page.getByLabel(m.form.title, { exact: true }).fill(title);
-    await page.getByLabel(m.form.body, { exact: true }).fill("Draft body");
+    await page.getByTestId("editor-body").fill("Draft body");
     await page.getByLabel(m.form.titleUk, { exact: true }).fill(titleUk);
-    await page.getByLabel(m.form.bodyUk, { exact: true }).fill("Чернетка");
+    await page.getByTestId("editor-bodyUk").fill("Чернетка");
     await page.getByRole("button", { name: m.form.saveDraft }).click();
     await expect(page.getByText(m.form.savedDraft)).toBeVisible();
 

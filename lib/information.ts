@@ -1,7 +1,11 @@
 // Read-side data access for the public Information page (spec 0005).
 // Only PUBLISHED and ARCHIVED versions are ever exposed here; DRAFT versions
 // are private to the admin panel (spec 0007).
-import { InformationStatus, type InformationVersion } from "@prisma/client";
+import {
+  BodyFormat,
+  InformationStatus,
+  type InformationVersion,
+} from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 const PUBLIC_STATUSES: InformationStatus[] = [
@@ -14,6 +18,8 @@ export type LocalizedVersion = {
   versionLabel: string;
   title: string;
   body: string;
+  // PLAIN: paragraphs split on blank lines; HTML: rich text (spec 0017).
+  bodyFormat: BodyFormat;
   status: InformationStatus;
   publishedAt: Date | null;
 };
@@ -26,6 +32,7 @@ type LocalizableVersion = Pick<
   | "body"
   | "titleUk"
   | "bodyUk"
+  | "bodyFormat"
   | "status"
   | "publishedAt"
 >;
@@ -41,6 +48,7 @@ export function localizeVersion(
     versionLabel: version.versionLabel,
     title: (isUk && version.titleUk?.trim()) || version.title,
     body: (isUk && version.bodyUk?.trim()) || version.body,
+    bodyFormat: version.bodyFormat,
     status: version.status,
     publishedAt: version.publishedAt,
   };

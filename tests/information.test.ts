@@ -6,7 +6,12 @@
 // PUBLISHED at a time, so the suite temporarily takes over that slot (see
 // tests/helpers/published-slot.ts) and restores any seeded one at the end.
 import { randomUUID } from "node:crypto";
-import { InformationStatus, PrismaClient, Role } from "@prisma/client";
+import {
+  BodyFormat,
+  InformationStatus,
+  PrismaClient,
+  Role,
+} from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { takePublishedSlot } from "./helpers/published-slot";
 import {
@@ -97,6 +102,7 @@ describe("localizeVersion", () => {
     body: "EN body",
     titleUk: "UK title",
     bodyUk: "UK body",
+    bodyFormat: BodyFormat.PLAIN,
     status: InformationStatus.PUBLISHED,
     publishedAt: null,
   };

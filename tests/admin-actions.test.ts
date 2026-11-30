@@ -4,7 +4,13 @@
 // Postgres database (same conventions as tests/update-profile-action.test.ts).
 // The session is mocked: `auth()` returns whichever user the test selects.
 import { randomUUID } from "node:crypto";
-import { InformationStatus, Prisma, PrismaClient, Role } from "@prisma/client";
+import {
+  BodyFormat,
+  InformationStatus,
+  Prisma,
+  PrismaClient,
+  Role,
+} from "@prisma/client";
 import {
   afterAll,
   beforeAll,
@@ -31,6 +37,7 @@ import {
   publishVersionAction,
 } from "@/app/[locale]/admin/actions";
 import { getCurrentVersion } from "@/lib/information";
+import { BODY_MAX_LENGTH } from "@/lib/information-limits";
 import { PublishConflictError, publishVersion } from "@/lib/information-admin";
 
 const prisma = new PrismaClient();
@@ -218,6 +225,105 @@ describe("createVersionAction", () => {
     expect(noBody.error).toMatch(/title and body/i);
     expect(noBody.values?.title).toBe("Title nobody");
     expect(await findByLabel("nobody")).toBeNull();
+  });
+
+  it("stores sanitized HTML with bodyFormat HTML (spec 0017)", async () => {
+    signInAs(adminId, Role.ADMIN);
+    const hostile =
+      '<h2 class="rt-align-center" style="color:red">Hi</h2>' +
+      '<p onclick="x()">a <a href="javascript:alert(1)">bad</a> <a href="https://e.com">ok</a></p>' +
+      '<script>alert(1)</script><iframe src="https://e.com"></iframe>' +
+      '<span class="rt-color-red evil">c</span>';
+
+    const result = await createVersionAction(
+      {},
+      formDataFor({
+        ...validFields("rich", { body: hostile, bodyUk: "<p>Привіт</p>" }),
+        intent: "draft",
+      }),
+    );
+
+    expect(result).toEqual({ success: "draft" });
+    const row = await findByLabel("rich");
+    expect(row?.bodyFormat).toBe(BodyFormat.HTML);
+    expect(row?.body).toBe(
+      '<h2 class="rt-align-center">Hi</h2>' +
+        '<p>a <a rel="noopener noreferrer">bad</a> <a href="https://e.com" rel="noopener noreferrer">ok</a></p>' +
+        '<span class="rt-color-red">c</span>',
+    );
+    expect(row?.bodyUk).toBe("<p>Привіт</p>");
+  });
+
+  it("rejects a body that is empty once sanitized", async () => {
+    signInAs(adminId, Role.ADMIN);
+
+    for (const body of [
+      "<p></p>",
+      "<script>alert(1)</script>",
+      "<p>&nbsp;</p>",
+    ]) {
+      const result = await createVersionAction(
+        {},
+        formDataFor({ ...validFields("empty", { body }), intent: "draft" }),
+      );
+      expect(result.error).toMatch(/title and body/i);
+    }
+    expect(await findByLabel("empty")).toBeNull();
+  });
+
+  it("keeps an empty-after-sanitizing Ukrainian body as null", async () => {
+    signInAs(adminId, Role.ADMIN);
+
+    await createVersionAction(
+      {},
+      formDataFor({
+        ...validFields("emptyuk", { bodyUk: "<p></p>" }),
+        intent: "draft",
+      }),
+    );
+
+    expect((await findByLabel("emptyuk"))?.bodyUk).toBeNull();
+  });
+
+  it("rejects an over-limit body, before and after sanitizing", async () => {
+    signInAs(adminId, Role.ADMIN);
+
+    const raw = await createVersionAction(
+      {},
+      formDataFor({
+        ...validFields("big", { body: "x".repeat(BODY_MAX_LENGTH + 1) }),
+        intent: "draft",
+      }),
+    );
+    expect(raw.error).toMatch(/at most/i);
+
+    // Within the limit as typed, but each link gains a forced rel attribute when stored.
+    const grows = await createVersionAction(
+      {},
+      formDataFor({
+        ...validFields("big2", {
+          body: '<a href="https://e.com">x</a>'.repeat(
+            Math.floor(BODY_MAX_LENGTH / 29),
+          ),
+        }),
+        intent: "draft",
+      }),
+    );
+    expect(grows.error).toMatch(/at most/i);
+
+    const fits = await createVersionAction(
+      {},
+      formDataFor({
+        ...validFields("big3", {
+          body: "<p>" + "x".repeat(BODY_MAX_LENGTH - 7) + "</p>",
+        }),
+        intent: "draft",
+      }),
+    );
+    expect(fits.error).toBeUndefined();
+
+    expect(await findByLabel("big")).toBeNull();
+    expect(await findByLabel("big2")).toBeNull();
   });
 
   it("translates validation errors to the requested locale", async () => {

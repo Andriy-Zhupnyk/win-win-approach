@@ -1,5 +1,6 @@
 "use server";
 
+import { BodyFormat } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { createTranslator, hasLocale } from "next-intl";
 import {
@@ -13,6 +14,7 @@ import {
   TITLE_MAX_LENGTH,
   VERSION_LABEL_MAX_LENGTH,
 } from "@/lib/information-limits";
+import { isRichTextEmpty, sanitizeRichText } from "@/lib/rich-text";
 import { REVIEW_NOTE_MAX_LENGTH } from "@/lib/proposal-limits";
 import { ProposalNotPendingError, reviewProposal } from "@/lib/proposals";
 import { requireFreshRole, UnauthorizedError } from "@/lib/rbac";
@@ -121,6 +123,8 @@ export async function createVersionAction(
   ) {
     return { error: t("titleTooLong", { max: TITLE_MAX_LENGTH }), values };
   }
+  // Check the raw size first so a huge payload is never run through the
+  // sanitizer, then again on the sanitized output that is actually stored.
   if (
     values.body.length > BODY_MAX_LENGTH ||
     values.bodyUk.length > BODY_MAX_LENGTH
@@ -128,21 +132,37 @@ export async function createVersionAction(
     return { error: t("bodyTooLong", { max: BODY_MAX_LENGTH }), values };
   }
 
+  // Spec 0017: the stored body is sanitized HTML. The sanitizer is the only
+  // thing that decides what is stored; the editor is a convenience.
+  const body = sanitizeRichText(values.body);
+  const bodyUk = sanitizeRichText(values.bodyUk);
+  const clean = { ...values, body, bodyUk };
+  if (isRichTextEmpty(body)) {
+    return { error: t("contentRequired"), values: clean };
+  }
+  if (body.length > BODY_MAX_LENGTH || bodyUk.length > BODY_MAX_LENGTH) {
+    return {
+      error: t("bodyTooLong", { max: BODY_MAX_LENGTH }),
+      values: clean,
+    };
+  }
+
   try {
     await createVersion(
       {
         versionLabel: values.versionLabel,
         title: values.title,
-        body: values.body,
+        body,
         titleUk: values.titleUk || null,
-        bodyUk: values.bodyUk || null,
+        bodyUk: isRichTextEmpty(bodyUk) ? null : bodyUk,
+        bodyFormat: BodyFormat.HTML,
         authorId: admin.id,
       },
       publish,
     );
   } catch (error) {
     if (error instanceof PublishConflictError) {
-      return { error: t("publishConflict"), values };
+      return { error: t("publishConflict"), values: clean };
     }
     throw error;
   }

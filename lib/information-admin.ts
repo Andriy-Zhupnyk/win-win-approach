@@ -2,6 +2,7 @@
 // here: callers (the Server Actions in app/[locale]/admin/actions.ts) must
 // have already passed `requireRole(session, ["ADMIN"])`.
 import {
+  BodyFormat,
   InformationStatus,
   Prisma,
   type InformationVersion,
@@ -14,6 +15,8 @@ export type NewVersionInput = {
   body: string;
   titleUk: string | null;
   bodyUk: string | null;
+  // Defaults to PLAIN; the admin form creates HTML versions (spec 0017).
+  bodyFormat?: BodyFormat;
   authorId: string;
 };
 
