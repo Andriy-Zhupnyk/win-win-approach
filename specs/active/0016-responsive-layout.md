@@ -1,6 +1,6 @@
 # 0016 — Responsive layout
 
-**Status:** Backlog
+**Status:** Active
 **Depends on:** 0005
 
 ## Context / why
