@@ -1,16 +1,30 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Placeholder } from "@tiptap/extension-placeholder";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
-import { RichTextBlocks, RtStyle } from "@/components/rich-text-extensions";
+import { uploadImageAction } from "@/app/[locale]/admin/image-actions";
+import {
+  RichTextBlocks,
+  RtImage,
+  RtStyle,
+} from "@/components/rich-text-extensions";
+import {
+  IMAGE_ALT_MAX_LENGTH,
+  IMAGE_MAX_BYTES,
+  IMAGE_MAX_MB,
+  IMAGES_PER_BODY_MAX,
+} from "@/lib/image-limits";
+import { isAllowedImageSrc } from "@/lib/image-url";
 import { sanitizeRichText } from "@/lib/rich-text";
 import {
   RT_COLORS,
+  RT_IMAGE_SIZES,
   RT_SIZES,
   type RtColor,
+  type RtImageSize,
   type RtSize,
 } from "@/lib/rich-text-constants";
 import { convertPastedHtml } from "@/lib/word-paste";
@@ -35,8 +49,18 @@ type Props = {
  */
 export function RichTextEditor({ name, label, defaultValue, testId }: Props) {
   const t = useTranslations("admin.editor");
+  const tErrors = useTranslations("admin.errors");
+  const locale = useLocale();
   const labelId = useId();
   const [html, setHtml] = useState(defaultValue ?? "");
+  // Spec 0018: the file chosen for insertion, its alt text and upload state.
+  const fileInputId = useId();
+  const [pending, setPending] = useState<File | null>(null);
+  const [alt, setAlt] = useState("");
+  const [imageSize, setImageSize] = useState<RtImageSize | "">("");
+  const [uploading, setUploading] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -58,6 +82,7 @@ export function RichTextEditor({ name, label, defaultValue, testId }: Props) {
       Placeholder.configure({ placeholder: t("empty") }),
       RichTextBlocks,
       RtStyle,
+      RtImage,
     ],
     content: defaultValue ? sanitizeRichText(defaultValue) : "",
     editorProps: {
@@ -70,7 +95,23 @@ export function RichTextEditor({ name, label, defaultValue, testId }: Props) {
       },
       // Word and friends: reduce the pasted HTML to the allowed vocabulary
       // before Tiptap parses it.
-      transformPastedHTML: (pasted) => convertPastedHtml(pasted),
+      transformPastedHTML: (pasted) => {
+        const converted = convertPastedHtml(pasted);
+        // Word's images arrive as data:/blob:/file: sources and are dropped
+        // by the conversion; tell the user how to insert them instead.
+        const hadImages = /<img\b/i.test(pasted);
+        const keptImages = /<img\b/i.test(converted);
+        setNotice(hadImages && !keptImages ? t("imagePasteRemoved") : null);
+        return converted;
+      },
+      // Dropped image files are not inserted either: use the button.
+      handleDrop: (_view, event) => {
+        if ((event.dataTransfer?.files.length ?? 0) > 0) {
+          setNotice(t("imagePasteRemoved"));
+          return true;
+        }
+        return false;
+      },
     },
     onUpdate: ({ editor: e }) => setHtml(e.isEmpty ? "" : e.getHTML()),
   });
@@ -130,6 +171,79 @@ export function RichTextEditor({ name, label, defaultValue, testId }: Props) {
       {content}
     </button>
   );
+
+  const imageCount = () => {
+    let count = 0;
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === "image") count += 1;
+    });
+    return count;
+  };
+
+  const closeImagePanel = () => {
+    setPending(null);
+    setAlt("");
+    setImageSize("");
+    setImageError(null);
+  };
+
+  const chooseImage = (file: File | undefined) => {
+    if (!file) return;
+    setNotice(null);
+    setImageError(null);
+    if (imageCount() >= IMAGES_PER_BODY_MAX) {
+      setImageError(t("imageLimit", { max: IMAGES_PER_BODY_MAX }));
+      return;
+    }
+    if (file.size > IMAGE_MAX_BYTES) {
+      setImageError(tErrors("imageTooLarge", { max: IMAGE_MAX_MB }));
+      return;
+    }
+    setPending(file);
+  };
+
+  const insertImage = async () => {
+    if (!pending || uploading) return;
+    const altText = alt.trim();
+    if (!altText) {
+      setImageError(t("imageAltRequired"));
+      return;
+    }
+    setUploading(true);
+    setImageError(null);
+    try {
+      const formData = new FormData();
+      formData.set("file", pending);
+      formData.set("locale", locale);
+      const result = await uploadImageAction(formData);
+      if ("error" in result) {
+        setImageError(result.error);
+        return;
+      }
+      if (!isAllowedImageSrc(result.url)) {
+        setImageError(tErrors("imageUploadFailed"));
+        return;
+      }
+      editor
+        .chain()
+        .focus()
+        // A trailing paragraph keeps the cursor after the image, so typing
+        // continues below it instead of replacing the selected image.
+        .insertContent([
+          {
+            type: "image",
+            attrs: { src: result.url, alt: altText, size: imageSize || null },
+          },
+          { type: "paragraph" },
+        ])
+        .run();
+      closeImagePanel();
+    } catch {
+      setImageError(tErrors("imageUploadFailed"));
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const setLink = () => {
     const previous = editor.getAttributes("link").href as string | undefined;
@@ -246,6 +360,13 @@ export function RichTextEditor({ name, label, defaultValue, testId }: Props) {
             ))}
           </select>
           {btn(
+            "insertImage",
+            () => document.getElementById(fileInputId)?.click(),
+            "🖼",
+            undefined,
+            uploading,
+          )}
+          {btn(
             "clearFormatting",
             () => run().unsetAllMarks().clearNodes().setRtAlign(null).run(),
             "Tx",
@@ -265,6 +386,104 @@ export function RichTextEditor({ name, label, defaultValue, testId }: Props) {
             !state.canRedo,
           )}
         </div>
+        <input
+          id={fileInputId}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          className="sr-only"
+          tabIndex={-1}
+          aria-label={t("imageFile")}
+          data-testid={`${testId}-image-file`}
+          onChange={(e) => {
+            chooseImage(e.target.files?.[0]);
+            // Allow choosing the same file again.
+            e.target.value = "";
+          }}
+        />
+        {pending ? (
+          <div
+            role="group"
+            aria-label={t("imageDialog")}
+            className="flex flex-col gap-2 border-b border-zinc-300 p-2 dark:border-zinc-700"
+          >
+            <p className="break-all text-xs text-zinc-600 dark:text-zinc-400">
+              {pending.name}
+            </p>
+            <label className="flex flex-col gap-1">
+              {t("imageAlt")}
+              <input
+                type="text"
+                value={alt}
+                maxLength={IMAGE_ALT_MAX_LENGTH}
+                required
+                className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-black"
+                onChange={(e) => setAlt(e.target.value)}
+                onKeyDown={(e) => {
+                  // The editor lives inside the admin form: Enter must not
+                  // submit it.
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void insertImage();
+                  }
+                }}
+              />
+            </label>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              {t("imageAltHint", {
+                max: IMAGE_ALT_MAX_LENGTH,
+                mb: IMAGE_MAX_MB,
+              })}
+            </p>
+            <label className="flex flex-col gap-1">
+              {t("imageSize")}
+              <select
+                className={selectClass}
+                value={imageSize}
+                onChange={(e) =>
+                  setImageSize(e.target.value as RtImageSize | "")
+                }
+              >
+                <option value="">{t("imageSizeFull")}</option>
+                {RT_IMAGE_SIZES.map((size) => (
+                  <option key={size} value={size}>
+                    {t(size === "md" ? "imageSizeMedium" : "imageSizeSmall")}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className={buttonClass}
+                disabled={uploading}
+                onClick={() => void insertImage()}
+              >
+                {uploading ? t("imageUploading") : t("imageInsert")}
+              </button>
+              <button
+                type="button"
+                className={buttonClass}
+                disabled={uploading}
+                onClick={closeImagePanel}
+              >
+                {t("imageCancel")}
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {imageError ? (
+          <p role="alert" className="px-2 py-1 text-sm text-red-600">
+            {imageError}
+          </p>
+        ) : null}
+        {notice ? (
+          <p
+            role="status"
+            className="px-2 py-1 text-sm text-amber-700 dark:text-amber-400"
+          >
+            {notice}
+          </p>
+        ) : null}
         <EditorContent
           editor={editor}
           className="rich-content min-h-48 max-h-[60vh] overflow-y-auto"

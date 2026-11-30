@@ -3,6 +3,8 @@
 import { BodyFormat } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { createTranslator, hasLocale } from "next-intl";
+import { requireAdmin } from "@/lib/admin-guard";
+import { IMAGES_PER_BODY_MAX } from "@/lib/image-limits";
 import {
   createVersion,
   PublishConflictError,
@@ -14,10 +16,13 @@ import {
   TITLE_MAX_LENGTH,
   VERSION_LABEL_MAX_LENGTH,
 } from "@/lib/information-limits";
-import { isRichTextEmpty, sanitizeRichText } from "@/lib/rich-text";
+import {
+  countImages,
+  isRichTextEmpty,
+  sanitizeRichText,
+} from "@/lib/rich-text";
 import { REVIEW_NOTE_MAX_LENGTH } from "@/lib/proposal-limits";
 import { ProposalNotPendingError, reviewProposal } from "@/lib/proposals";
-import { requireFreshRole, UnauthorizedError } from "@/lib/rbac";
 import { routing, type AppLocale } from "@/i18n/routing";
 import en from "@/messages/en.json";
 import uk from "@/messages/uk.json";
@@ -59,25 +64,6 @@ function translatorFor(formData: FormData) {
 // Refreshes the admin list (the action's own page) and the public pages.
 function revalidateInformation() {
   revalidatePath("/", "layout");
-}
-
-/** Admin-only guard; returns the admin's id or a translated error. */
-async function requireAdmin(
-  t: ReturnType<typeof translatorFor>,
-): Promise<{ id: string } | { error: string }> {
-  // Deferred import, same rationale as requirePageRole in lib/rbac.ts.
-  const { auth } = await import("@/lib/auth");
-  const session = await auth();
-  try {
-    // Spec 0015: re-read the role from the database, so a demoted admin's
-    // still-valid JWT cannot keep using admin actions.
-    return await requireFreshRole(session, ["ADMIN"]);
-  } catch (error) {
-    return {
-      error:
-        error instanceof UnauthorizedError ? t("unauthorized") : t("forbidden"),
-    };
-  }
 }
 
 /**
@@ -143,6 +129,17 @@ export async function createVersionAction(
   if (body.length > BODY_MAX_LENGTH || bodyUk.length > BODY_MAX_LENGTH) {
     return {
       error: t("bodyTooLong", { max: BODY_MAX_LENGTH }),
+      values: clean,
+    };
+  }
+
+  // Spec 0018: counted in the sanitized HTML, which is what is stored.
+  if (
+    countImages(body) > IMAGES_PER_BODY_MAX ||
+    countImages(bodyUk) > IMAGES_PER_BODY_MAX
+  ) {
+    return {
+      error: t("tooManyImages", { max: IMAGES_PER_BODY_MAX }),
       values: clean,
     };
   }

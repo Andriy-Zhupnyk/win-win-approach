@@ -33,6 +33,20 @@ describe("rich content CSS (spec 0017)", () => {
     }
   });
 
+  it("makes images responsive and centered (spec 0018)", () => {
+    const start = css.indexOf(".rich-content img {");
+    expect(start).toBeGreaterThan(0);
+    const rule = css.slice(start, css.indexOf("}", start));
+    for (const declaration of [
+      "max-width: 100%;",
+      "height: auto;",
+      "margin-left: auto;",
+      "margin-right: auto;",
+    ]) {
+      expect(rule).toContain(declaration);
+    }
+  });
+
   it("defines each palette color for light and dark with the same values", () => {
     const darkStart = css.indexOf(
       "@media (prefers-color-scheme: dark) {\n  .rich-content h2",

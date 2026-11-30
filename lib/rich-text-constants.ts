@@ -38,6 +38,12 @@ export const rtSizeClass = (size: RtSize) => `rt-size-${size}`;
 export const rtAlignClass = (align: RtAlign) => `rt-align-${align}`;
 export const rtIndentClass = (level: number) => `rt-indent-${level}`;
 
+/** Image display sizes (spec 0018); full column width is the default (no class). */
+export const RT_IMAGE_SIZES = ["sm", "md"] as const;
+export type RtImageSize = (typeof RT_IMAGE_SIZES)[number];
+export const rtImageClass = (size: RtImageSize) => `rt-img-${size}`;
+export const RT_IMAGE_CLASSES = RT_IMAGE_SIZES.map(rtImageClass);
+
 export const RT_COLOR_CLASSES = RT_COLORS.map(rtColorClass);
 export const RT_SIZE_CLASSES = RT_SIZES.map(rtSizeClass);
 export const RT_ALIGN_CLASSES = RT_ALIGNMENTS.map(rtAlignClass);
@@ -49,4 +55,5 @@ export const RT_ALL_CLASSES = [
   ...RT_SIZE_CLASSES,
   ...RT_ALIGN_CLASSES,
   ...RT_INDENT_CLASSES,
+  ...RT_IMAGE_CLASSES,
 ];

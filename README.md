@@ -147,6 +147,42 @@ dashboard, **Production scope only**:
 `@auth/core`) enables `trustHost` automatically when the `VERCEL` variable is
 present. (Behind any other host, set `AUTH_TRUST_HOST=true`.)
 
+### Images (Vercel Blob)
+
+Administrators insert images into the Information text (spec 0018). They are
+stored in a **public Vercel Blob store**; local development and CI need no
+store (images go to `.local-uploads/`, served by `/api/dev-images/`, a
+fallback that is refused when `VERCEL` is set).
+
+1. In the Vercel dashboard: **Storage > Create > Blob**, store access
+   **Public**, connect it to the project for the **Production** environment
+   only. Do not add the variables to Preview or Development, and never paste
+   them into chat, issues or the repo. Depending on the store type, Vercel adds:
+   - classic stores: `BLOB_READ_WRITE_TOKEN`;
+   - newer stores: `BLOB_STORE_ID` (and `BLOB_WEBHOOK_PUBLIC_KEY`, unused by
+     the app) but no token. They authenticate with the project's OIDC token,
+     which Vercel provides at runtime as `VERCEL_OIDC_TOKEN`. Make sure OIDC is
+     enabled under **Project > Settings > Security**, and redeploy after
+     changing it.
+
+   The app accepts either; on Vercel it fails with a clear error only if both
+   `BLOB_READ_WRITE_TOKEN` and `BLOB_STORE_ID` are missing. Off Vercel, only a
+   token selects Blob; `BLOB_STORE_ID` alone keeps the local-disk fallback.
+
+2. Add `NEXT_PUBLIC_BLOB_HOST` (Production): the host of the store's public
+   URLs, e.g. `abc123def456.public.blob.vercel-storage.com` (no scheme, no
+   path). Create it as type **Config** (plain), not Secret: Vercel refuses
+   secrets with the `NEXT_PUBLIC_` prefix. Only images from exactly that host
+   are kept by the sanitizer, so a wrong value makes uploads fail with an
+   error. It is inlined at build time: redeploy after setting or changing it.
+
+Limits: PNG, JPEG, WebP and GIF only (detected from the file contents; SVG is
+refused), at most 3 MB per image and 20 images per language body. Images are
+not deleted from the store when removed from the text (orphans stay). On the
+Hobby plan (about 1 GB storage, 10,000 uncached reads and 2,000 uploads per
+month) going over does not bill, but Blob access is blocked for 30 days, so
+images would stop loading (text stays); these caps keep a demo far below that.
+
 ### Where migrations run
 
 `prisma migrate deploy` is a **manual step run from the owner's machine**, not
