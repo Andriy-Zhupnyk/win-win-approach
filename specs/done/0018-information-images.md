@@ -1,6 +1,6 @@
 # 0018 — Images in the Information page
 
-**Status:** Active
+**Status:** Done (merged in #19)
 **Depends on:** 0017
 
 ## Context / why
