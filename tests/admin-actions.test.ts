@@ -326,6 +326,50 @@ describe("createVersionAction", () => {
     expect(await findByLabel("big2")).toBeNull();
   });
 
+  it("accepts 20 images per body and refuses a 21st on save (spec 0018)", async () => {
+    signInAs(adminId, Role.ADMIN);
+    const img = (n: number) =>
+      `<p>t${n}</p><img src="/api/dev-images/image-aaaaaaaaaaaaaaaaaaaaaaaa.png" alt="a${n}">`;
+    const body = (count: number) =>
+      Array.from({ length: count }, (_, i) => img(i)).join("");
+
+    const ok = await createVersionAction(
+      {},
+      formDataFor({
+        ...validFields("img20", { body: body(20) }),
+        intent: "draft",
+      }),
+    );
+    expect(ok.error).toBeUndefined();
+    expect((await findByLabel("img20"))?.body.match(/<img/g)).toHaveLength(20);
+
+    for (const field of ["body", "bodyUk"]) {
+      const tooMany = await createVersionAction(
+        {},
+        formDataFor({
+          ...validFields("img21", { [field]: body(21) }),
+          intent: "draft",
+        }),
+      );
+      expect(tooMany.error).toMatch(/at most 20 images/i);
+      expect(await findByLabel("img21")).toBeNull();
+    }
+  });
+
+  it("strips images from foreign hosts before storing (spec 0018)", async () => {
+    signInAs(adminId, Role.ADMIN);
+    await createVersionAction(
+      {},
+      formDataFor({
+        ...validFields("imgforeign", {
+          body: '<p>x</p><img src="https://evil.example/a.png" alt="e"><img src="data:image/png;base64,AAAA" alt="d">',
+        }),
+        intent: "draft",
+      }),
+    );
+    expect((await findByLabel("imgforeign"))?.body).toBe("<p>x</p>");
+  });
+
   it("translates validation errors to the requested locale", async () => {
     signInAs(adminId, Role.ADMIN);
 

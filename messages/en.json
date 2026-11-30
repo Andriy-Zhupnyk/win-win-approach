@@ -139,7 +139,22 @@
       "colorGray": "Gray",
       "clearFormatting": "Clear formatting",
       "undo": "Undo",
-      "redo": "Redo"
+      "redo": "Redo",
+      "insertImage": "Insert image",
+      "imageDialog": "Insert image",
+      "imageFile": "Image file",
+      "imageAlt": "Alt text (describes the image, required)",
+      "imageAltHint": "Up to {max} characters. PNG, JPEG, WebP or GIF, up to {mb} MB.",
+      "imageInsert": "Insert",
+      "imageCancel": "Cancel",
+      "imageUploading": "Uploading…",
+      "imageAltRequired": "Enter the alt text.",
+      "imageSize": "Image size",
+      "imageSizeFull": "Full width",
+      "imageSizeMedium": "Medium",
+      "imageSizeSmall": "Small",
+      "imagePasteRemoved": "Pasted images cannot be kept. Insert them with the Insert image button.",
+      "imageLimit": "A body can contain at most {max} images."
     },
     "list": {
       "heading": "All versions",
@@ -163,7 +178,12 @@
       "draftNotFound": "This draft no longer exists or is already published.",
       "publishConflict": "Another version was published at the same time. Reload and try again.",
       "proposalNotPending": "This proposal no longer exists or has already been reviewed.",
-      "noteTooLong": "The review note must be at most {max} characters."
+      "noteTooLong": "The review note must be at most {max} characters.",
+      "tooManyImages": "A body can contain at most {max} images.",
+      "imageMissing": "Choose an image file.",
+      "imageTooLarge": "The image is larger than {max} MB. Compress it (for example save it as JPEG or WebP at a lower quality) and try again.",
+      "imageType": "Only PNG, JPEG, WebP and GIF images up to 3 MB are accepted (SVG is not allowed). Check that the file really is such an image.",
+      "imageUploadFailed": "The image could not be uploaded. Try again later."
     },
     "proposals": {
       "heading": "Pending proposals",

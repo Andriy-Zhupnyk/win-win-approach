@@ -2,9 +2,13 @@
 // indent on paragraphs/headings, and one inline mark carrying the text color
 // and size. Everything is stored as the fixed rt-* class names of
 // lib/rich-text-constants.ts, never as inline styles.
-import { Extension, Mark, mergeAttributes } from "@tiptap/core";
+import { Extension, Mark, Node, mergeAttributes } from "@tiptap/core";
+import { isAllowedImageSrc } from "@/lib/image-url";
 import {
   RT_ALIGNMENTS,
+  RT_IMAGE_SIZES,
+  rtImageClass,
+  type RtImageSize,
   RT_COLORS,
   RT_MAX_INDENT,
   RT_SIZES,
@@ -161,5 +165,52 @@ export const RtStyle = Mark.create({
       setRtColor: (color) => apply({ color }),
       setRtSize: (size) => apply({ size }),
     };
+  },
+});
+
+/**
+ * A block image (spec 0018). Only sources on this project's image host are
+ * parsed; anything else (data:, blob:, external) is dropped, and the server
+ * sanitizer enforces the same rule. The size is a fixed class, never a style.
+ */
+export const RtImage = Node.create({
+  name: "image",
+  group: "block",
+  atom: true,
+  draggable: true,
+
+  addAttributes() {
+    return {
+      src: { default: null },
+      alt: { default: "" },
+      size: {
+        default: null,
+        parseHTML: (el) => classOf(el, RT_IMAGE_SIZES, rtImageClass),
+        renderHTML: () => ({}),
+      },
+    };
+  },
+
+  parseHTML() {
+    return [
+      {
+        tag: "img[src]",
+        getAttrs: (el) =>
+          isAllowedImageSrc((el as HTMLElement).getAttribute("src"))
+            ? {}
+            : false,
+      },
+    ];
+  },
+
+  renderHTML({ node, HTMLAttributes }) {
+    const size = node.attrs.size as RtImageSize | null;
+    return [
+      "img",
+      mergeAttributes(
+        HTMLAttributes,
+        size ? { class: rtImageClass(size) } : {},
+      ),
+    ];
   },
 });

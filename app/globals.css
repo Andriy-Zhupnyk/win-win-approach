@@ -126,6 +126,25 @@ main {
   text-align: justify;
 }
 
+/* Spec 0018: images scale to the column (never overflow at 360 px), are
+   centered, and a missing image shows its alt text. */
+.rich-content img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-left: auto;
+  margin-right: auto;
+}
+.rich-content img.ProseMirror-selectednode {
+  outline: 2px solid #1d4ed8;
+}
+.rich-content .rt-img-sm {
+  max-width: min(100%, 16rem);
+}
+.rich-content .rt-img-md {
+  max-width: min(100%, 28rem);
+}
+
 .rich-content .rt-indent-1 {
   margin-left: 2rem;
 }

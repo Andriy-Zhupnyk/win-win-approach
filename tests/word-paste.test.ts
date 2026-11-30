@@ -140,3 +140,27 @@ describe("convertPastedHtml with a Word clipboard fragment", () => {
     expect(out).toBe("<p>a</p><p>b</p>");
   });
 });
+
+describe("convertPastedHtml with images (spec 0018)", () => {
+  it("drops Word's data:, blob:, file: and external images", () => {
+    for (const src of [
+      "data:image/png;base64,AAAA",
+      "blob:https://example.org/1",
+      "file:///C:/Users/x/image001.png",
+      "https://evil.example/a.png",
+    ]) {
+      expect(convertPastedHtml(`<p>a<img src="${src}">b</p>`), src).toBe(
+        "<p>ab</p>",
+      );
+    }
+  });
+
+  it("keeps an image already on this project's image host", () => {
+    const src = "/api/dev-images/image-0123456789abcdef01234567.png";
+    expect(
+      convertPastedHtml(
+        `<img src="${src}" alt="A" class="rt-img-sm x" style="a:b">`,
+      ),
+    ).toBe(`<img src="${src}" alt="A" class="rt-img-sm">`);
+  });
+});

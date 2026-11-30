@@ -1,6 +1,6 @@
 # 0018 — Images in the Information page
 
-**Status:** Backlog
+**Status:** Active
 **Depends on:** 0017
 
 ## Context / why

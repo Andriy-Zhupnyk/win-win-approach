@@ -44,3 +44,6 @@ next-env.d.ts
 # testing
 /playwright-report
 /test-results
+
+# local-disk image fallback (spec 0018)
+/.local-uploads

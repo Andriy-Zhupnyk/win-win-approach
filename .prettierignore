@@ -6,3 +6,4 @@ test-results/
 public/
 package-lock.json
 tests/fixtures/
+.local-uploads/

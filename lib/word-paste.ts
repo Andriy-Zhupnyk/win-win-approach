@@ -7,8 +7,11 @@
 // so it runs in the browser (editor paste handler) and in jsdom (tests). It is
 // a convenience for the admin; the server-side sanitizer (lib/rich-text.ts)
 // remains the authority on what is stored and rendered.
+import { isAllowedImageSrc } from "@/lib/image-url";
 import {
   RT_COLORS,
+  RT_IMAGE_SIZES,
+  rtImageClass,
   RT_MAX_INDENT,
   rtAlignClass,
   rtColorClass,
@@ -273,6 +276,21 @@ function convertNode(node: Node, ctx: Ctx): Node[] {
   switch (tag) {
     case "BR":
       return [ctx.doc.createElement("br")];
+    case "IMG": {
+      // Spec 0018: only images already on this project's image host survive
+      // (moving an image by cut/paste); Word's data:/blob:/file: images are
+      // dropped, the editor tells the user to use the Insert image button.
+      const src = el.getAttribute("src");
+      if (!isAllowedImageSrc(src)) return [];
+      const img = ctx.doc.createElement("img");
+      img.setAttribute("src", src!);
+      img.setAttribute("alt", el.getAttribute("alt") ?? "");
+      const size = RT_IMAGE_SIZES.find((value) =>
+        el.classList.contains(rtImageClass(value)),
+      );
+      if (size) img.className = rtImageClass(size);
+      return [img];
+    }
     case "A": {
       const href = el.getAttribute("href");
       const children = convertChildren(el, { ...ctx, inLink: true });
