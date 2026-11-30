@@ -61,6 +61,9 @@ export const DOCX_STYLE_MAP = [
   "p[style-name='Заголовок 2'] => h3:fresh",
   "p[style-name='Заголовок 3'] => h3:fresh",
   "p[style-name='Заголовок 4'] => h3:fresh",
+  // Custom bold style "Question" (same name in the English and Ukrainian real
+  // Word files): bold comes from the style definition, not from run formatting.
+  "p[style-name='Question'] => p:fresh > strong",
   "u => u",
 ];
 

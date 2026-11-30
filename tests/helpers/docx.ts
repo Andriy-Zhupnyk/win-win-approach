@@ -124,3 +124,37 @@ export function buildDocx(
     ...extraParts,
   ]);
 }
+
+/**
+ * A minimal .docx with a hand-written body and word/styles.xml, for tests that
+ * depend on Word paragraph styles (e.g. a custom style bold by definition).
+ */
+export function buildStyledDocx(bodyXml: string, stylesXml: string): Buffer {
+  const contentTypes = CONTENT_TYPES.replace(
+    "</Types>",
+    '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>',
+  );
+  return buildZip([
+    { name: "[Content_Types].xml", data: Buffer.from(contentTypes) },
+    { name: "_rels/.rels", data: Buffer.from(ROOT_RELS) },
+    {
+      name: "word/document.xml",
+      data: Buffer.from(
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${bodyXml}</w:body></w:document>`,
+      ),
+    },
+    {
+      name: "word/styles.xml",
+      data: Buffer.from(
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${NS}>${stylesXml}</w:styles>`,
+      ),
+    },
+    {
+      name: "word/_rels/document.xml.rels",
+      data: Buffer.from(
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
+      ),
+    },
+  ]);
+}

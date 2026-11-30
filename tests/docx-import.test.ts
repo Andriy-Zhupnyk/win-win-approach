@@ -19,7 +19,7 @@ import {
 import { DOCX_MAX_BYTES } from "@/lib/docx-limits";
 import { IMAGE_MAX_BYTES, IMAGES_PER_BODY_MAX } from "@/lib/image-limits";
 import { sanitizeRichText } from "@/lib/rich-text";
-import { buildDocx, buildZip } from "./helpers/docx";
+import { buildDocx, buildStyledDocx, buildZip } from "./helpers/docx";
 import { GIF, PNG } from "./helpers/images";
 
 const fixture = (name: string) =>
@@ -258,6 +258,20 @@ describe("importDocx: refusals", () => {
     storeImage.mockResolvedValue('data:image/png;base64,AAAA" onerror="x');
     const { html } = await importDocx(buildDocx([PNG, PNG]));
     expect(html).not.toMatch(/<img|data:|onerror/);
+  });
+});
+
+describe("importDocx: custom paragraph styles", () => {
+  it("keeps a custom style that is bold by definition only, without a warning", async () => {
+    const styles =
+      '<w:style w:type="paragraph" w:styleId="Question"><w:name w:val="Question"/>' +
+      '<w:basedOn w:val="Normal"/><w:rPr><w:b/></w:rPr></w:style>';
+    const body =
+      '<w:p><w:pPr><w:pStyle w:val="Question"/></w:pPr><w:r><w:t>Why?</w:t></w:r></w:p>' +
+      "<w:p><w:r><w:t>Because.</w:t></w:r></w:p>";
+    const { html, warnings } = await importDocx(buildStyledDocx(body, styles));
+    expect(html).toBe("<p><strong>Why?</strong></p><p>Because.</p>");
+    expect(warnings).toBe(0);
   });
 });
 
