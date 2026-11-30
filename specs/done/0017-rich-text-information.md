@@ -1,6 +1,6 @@
 # 0017 — Rich text for the Information page
 
-**Status:** Active
+**Status:** Done (merged in #18)
 **Depends on:** 0005, 0007 (0016 recommended first)
 
 ## Context / why
