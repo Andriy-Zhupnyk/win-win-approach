@@ -1,6 +1,6 @@
 # 0016 — Responsive layout
 
-**Status:** Active
+**Status:** Done (merged in #17)
 **Depends on:** 0005
 
 ## Context / why
