@@ -3,6 +3,8 @@
 // and size. Everything is stored as the fixed rt-* class names of
 // lib/rich-text-constants.ts, never as inline styles.
 import { Extension, Mark, Node, mergeAttributes } from "@tiptap/core";
+import { Plugin } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { isAllowedImageSrc } from "@/lib/image-url";
 import {
   RT_ALIGNMENTS,
@@ -173,11 +175,52 @@ export const RtStyle = Mark.create({
  * parsed; anything else (data:, blob:, external) is dropped, and the server
  * sanitizer enforces the same rule. The size is a fixed class, never a style.
  */
-export const RtImage = Node.create({
+export const RtImage = Node.create<{ noAltLabel: string }>({
   name: "image",
   group: "block",
   atom: true,
   draggable: true,
+
+  addOptions() {
+    return { noAltLabel: "" };
+  },
+
+  // Spec 0019: images without a description are flagged while editing. These
+  // are ProseMirror decorations (view only): they never reach getHTML() or the
+  // stored body.
+  addProseMirrorPlugins() {
+    const label = this.options.noAltLabel;
+    return [
+      new Plugin({
+        props: {
+          decorations: (state) => {
+            const decorations: Decoration[] = [];
+            state.doc.descendants((node, pos) => {
+              if (node.type.name !== "image") return;
+              if (String(node.attrs.alt ?? "").trim() !== "") return;
+              decorations.push(
+                Decoration.widget(
+                  pos,
+                  () => {
+                    const el = document.createElement("span");
+                    el.className = "rt-img-no-alt-label";
+                    el.contentEditable = "false";
+                    el.textContent = label;
+                    return el;
+                  },
+                  { side: -1, key: "rt-img-no-alt" },
+                ),
+                Decoration.node(pos, pos + node.nodeSize, {
+                  class: "rt-img-no-alt",
+                }),
+              );
+            });
+            return DecorationSet.create(state.doc, decorations);
+          },
+        },
+      }),
+    ];
+  },
 
   addAttributes() {
     return {

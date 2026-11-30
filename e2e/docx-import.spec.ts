@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { crc32, deflateSync } from "node:zlib";
 import path from "node:path";
 import { PrismaClient, Role } from "@prisma/client";
 import { hash } from "bcryptjs";
 import { test, expect, type Page } from "@playwright/test";
 import en from "../messages/en.json";
+import { buildDocx } from "../tests/helpers/docx";
 
 // Spec 0019 test plan: an administrator imports a small .docx with one image
 // and sees it in the editor; nothing is saved by the import; a renamed text
@@ -17,6 +19,35 @@ const adminEmail = `docx-admin-e2e-${runId}@test.winwinapproach.invalid`;
 const memberEmail = `docx-member-e2e-${runId}@test.winwinapproach.invalid`;
 const fixture = path.join(__dirname, "..", "tests", "fixtures", "docx");
 const m = en.admin;
+
+// A real (renderable) 8x8 red PNG, so the browser gives the image a size.
+function redSquarePng(): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const out = Buffer.alloc(12 + data.length);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc32(body), 8 + data.length);
+    return out;
+  };
+  const size = 8;
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(size, 0);
+  ihdr.writeUInt32BE(size, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 2; // RGB
+  const row = Buffer.concat([
+    Buffer.from([0]),
+    Buffer.from(Array.from({ length: size }, () => [255, 0, 0]).flat()),
+  ]);
+  const raw = Buffer.concat(Array.from({ length: size }, () => row));
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(raw)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
 
 let adminId: string;
 
@@ -101,6 +132,50 @@ test("admin imports a Word file with an image into the editor for review", async
   await expect(body).toContainText("Closing imported paragraph.");
 
   // Review only: nothing was saved or published by the import itself.
+  expect(
+    await prisma.informationVersion.count({ where: { authorId: adminId } }),
+  ).toBe(0);
+});
+
+test("admin adds a description to an imported image that has none", async ({
+  page,
+}) => {
+  await login(page, adminEmail);
+  await page.goto("/en/admin");
+  const body = page.getByTestId("editor-body");
+  await expect(body).toBeVisible();
+  await page.getByTestId("editor-body-docx-file").setInputFiles({
+    name: "no-alt.docx",
+    mimeType:
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    buffer: buildDocx([redSquarePng()], [], ""),
+  });
+  const image = body.locator("img");
+  await expect(image).toHaveCount(1);
+  await expect(image).toHaveAttribute("alt", "");
+  // Flagged in the editor only.
+  await expect(image).toHaveClass(/rt-img-no-alt/);
+  await expect(body.locator(".rt-img-no-alt-label")).toHaveText(
+    m.editor.imageNoAlt,
+  );
+
+  await image.click();
+  const panel = page.getByRole("group", { name: m.editor.imageEditDialog });
+  await expect(panel).toBeVisible();
+  await panel.getByLabel(m.editor.imageEditAlt).fill("A described picture");
+  await panel.getByRole("button", { name: m.editor.imageEditApply }).click();
+
+  await expect(image).toHaveAttribute("alt", "A described picture");
+  await expect(image).not.toHaveClass(/rt-img-no-alt/);
+  await expect(body.locator(".rt-img-no-alt-label")).toHaveCount(0);
+  // The stored (posted) HTML keeps the description and none of the editor-only
+  // flag.
+  const hidden = page.locator('input[type="hidden"][name="body"]').first();
+  await expect(hidden).toHaveValue(/alt="A described picture"/);
+  const stored = await hidden.inputValue();
+  expect(stored).not.toContain("rt-img-no-alt");
+  expect(stored).not.toContain(m.editor.imageNoAlt);
+  // Still review only: nothing was saved.
   expect(
     await prisma.informationVersion.count({ where: { authorId: adminId } }),
   ).toBe(0);

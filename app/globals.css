@@ -135,6 +135,21 @@ main {
   margin-left: auto;
   margin-right: auto;
 }
+/* Spec 0019: editor-only flag for an image without a description (a
+   ProseMirror decoration; never part of the stored HTML). */
+.rich-content img.rt-img-no-alt {
+  outline: 2px dashed #b45309;
+  outline-offset: 2px;
+}
+.rich-content .rt-img-no-alt-label {
+  display: block;
+  text-align: center;
+  font-size: 0.75rem;
+  color: #b45309;
+}
+.rich-content .rt-img-no-alt-label + img {
+  margin-top: 0.25rem;
+}
 .rich-content img.ProseMirror-selectednode {
   outline: 2px solid #1d4ed8;
 }
@@ -178,6 +193,12 @@ main {
   }
   .rich-content a {
     color: #60a5fa;
+  }
+  .rich-content img.rt-img-no-alt {
+    outline-color: #fb923c;
+  }
+  .rich-content .rt-img-no-alt-label {
+    color: #fb923c;
   }
   .rich-content .rt-color-red {
     color: #f87171;

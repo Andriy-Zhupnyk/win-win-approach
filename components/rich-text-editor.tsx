@@ -3,7 +3,8 @@
 import { useId, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Placeholder } from "@tiptap/extension-placeholder";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { NodeSelection } from "@tiptap/pm/state";
+import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
 import { importDocxAction } from "@/app/[locale]/admin/docx-actions";
 import { uploadImageAction } from "@/app/[locale]/admin/image-actions";
@@ -44,6 +45,73 @@ type Props = {
   defaultValue?: string;
   testId: string;
 };
+
+/**
+ * Spec 0019: edit the description (alt) of the selected image, whether it was
+ * inserted with the button or imported from Word. Empty is allowed (the image
+ * is only flagged in the editor).
+ */
+function ImageAltPanel({ editor }: { editor: Editor }) {
+  const { selection } = editor.state;
+  if (
+    !(selection instanceof NodeSelection) ||
+    selection.node.type.name !== "image"
+  ) {
+    return null;
+  }
+  const alt = String(selection.node.attrs.alt ?? "");
+  // Remount (fresh draft) when another image is selected or the alt changed.
+  return (
+    <ImageAltForm key={`${selection.from}:${alt}`} editor={editor} alt={alt} />
+  );
+}
+
+function ImageAltForm({ editor, alt }: { editor: Editor; alt: string }) {
+  const t = useTranslations("admin.editor");
+  const [draft, setDraft] = useState(alt);
+  const apply = () => {
+    editor
+      .chain()
+      .focus()
+      .updateAttributes("image", {
+        alt: draft.trim().slice(0, IMAGE_ALT_MAX_LENGTH),
+      })
+      .run();
+  };
+  return (
+    <div
+      role="group"
+      aria-label={t("imageEditDialog")}
+      className="flex flex-col gap-2 border-b border-zinc-300 p-2 dark:border-zinc-700"
+    >
+      <label className="flex flex-col gap-1">
+        {t("imageEditAlt")}
+        <input
+          type="text"
+          value={draft}
+          maxLength={IMAGE_ALT_MAX_LENGTH}
+          className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-black"
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            // The editor lives inside the admin form: Enter must not submit it.
+            if (e.key === "Enter") {
+              e.preventDefault();
+              apply();
+            }
+          }}
+        />
+      </label>
+      <p className="text-xs text-zinc-500 dark:text-zinc-400">
+        {t("imageEditHint", { max: IMAGE_ALT_MAX_LENGTH })}
+      </p>
+      <div>
+        <button type="button" className={buttonClass} onClick={apply}>
+          {t("imageEditApply")}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 /**
  * Rich-text field (spec 0017). The editor keeps its HTML in a hidden input so
@@ -91,7 +159,7 @@ export function RichTextEditor({ name, label, defaultValue, testId }: Props) {
       Placeholder.configure({ placeholder: t("empty") }),
       RichTextBlocks,
       RtStyle,
-      RtImage,
+      RtImage.configure({ noAltLabel: t("imageNoAlt") }),
     ],
     content: defaultValue ? sanitizeRichText(defaultValue) : "",
     editorProps: {
@@ -584,6 +652,7 @@ export function RichTextEditor({ name, label, defaultValue, testId }: Props) {
             </div>
           </div>
         ) : null}
+        <ImageAltPanel editor={editor} />
         {imageError ? (
           <p role="alert" className="px-2 py-1 text-sm text-red-600">
             {imageError}

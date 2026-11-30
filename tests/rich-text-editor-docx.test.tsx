@@ -54,6 +54,8 @@ describe("RichTextEditor Word import (spec 0019)", () => {
     );
     expect(input?.accept).toContain(".docx");
     expect(screen.getByText(/tables lose their structure/)).toBeInTheDocument();
+    // Descriptions of imported pictures must be added by hand.
+    expect(screen.getByText(/add them by hand/)).toBeInTheDocument();
   });
 
   it("fills an empty editor without asking and does not save anything", async () => {

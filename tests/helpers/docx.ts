@@ -81,9 +81,9 @@ const ROOT_RELS =
   '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
   "</Relationships>";
 
-const drawing = (id: number) =>
+const drawing = (id: number, descr = `Picture ${id}`) =>
   `<w:p><w:r><w:drawing><wp:inline><wp:extent cx="100000" cy="100000"/>` +
-  `<wp:docPr id="${id}" name="Picture ${id}" descr="Picture ${id}"/>` +
+  `<wp:docPr id="${id}" name="Picture ${id}" descr="${descr}"/>` +
   `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">` +
   `<pic:pic><pic:blipFill><a:blip r:embed="rId${id}"/></pic:blipFill></pic:pic>` +
   `</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
@@ -92,6 +92,8 @@ const drawing = (id: number) =>
 export function buildDocx(
   images: Buffer[],
   extraParts: ZipPart[] = [],
+  /** The pictures' description (alt); empty like most real Word files. */
+  descr?: string,
 ): Buffer {
   const rels = images
     .map(
@@ -107,7 +109,7 @@ export function buildDocx(
       data: Buffer.from(
         `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>` +
           `<w:p><w:r><w:t>Generated text</w:t></w:r></w:p>` +
-          images.map((_, i) => drawing(i + 1)).join("") +
+          images.map((_, i) => drawing(i + 1, descr)).join("") +
           `</w:body></w:document>`,
       ),
     },
