@@ -66,6 +66,10 @@ A good spec:
 | 0013 | Logout not undone by in-flight requests   | 0003, 0012       |
 | 0014 | Demo deployment and demo accounts         | 0003, 0005, 0012 |
 | 0015 | Role management UI                        | 0003, 0007, 0014 |
+| 0016 | Responsive layout                         | 0005             |
+| 0017 | Rich text for the Information page        | 0005, 0007       |
+| 0018 | Images in the Information page            | 0017             |
+| 0019 | Import a Word (.docx) file (conditional)  | 0017, 0018       |
 
 0001–0004 are foundation work and should be done in roughly that order before
 any MVP feature spec starts, since every later spec depends on at least one
