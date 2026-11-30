@@ -19,20 +19,35 @@ const PNG_TYPE = { mime: "image/png", ext: "png" } as const;
 const HOST = "abc123.public.blob.vercel-storage.com";
 
 describe("imageStorageMode", () => {
-  it("uses Blob when a token is present, local disk otherwise", () => {
+  it("off Vercel: Blob only with a token, local disk otherwise", () => {
     expect(imageStorageMode({})).toBe("local");
     expect(imageStorageMode({ BLOB_READ_WRITE_TOKEN: "t" })).toBe("blob");
+    // OIDC needs a Vercel-provided token, so BLOB_STORE_ID alone stays local.
+    expect(imageStorageMode({ BLOB_STORE_ID: "store_x" })).toBe("local");
   });
 
-  it("on Vercel never falls back to local disk and fails without a token", () => {
+  it("on Vercel uses Blob with a token or a store id (OIDC)", () => {
     expect(imageStorageMode({ VERCEL: "1", BLOB_READ_WRITE_TOKEN: "t" })).toBe(
       "blob",
     );
+    expect(imageStorageMode({ VERCEL: "1", BLOB_STORE_ID: "store_x" })).toBe(
+      "blob",
+    );
+    expect(
+      imageStorageMode({
+        VERCEL: "1",
+        BLOB_READ_WRITE_TOKEN: "t",
+        BLOB_STORE_ID: "store_x",
+      }),
+    ).toBe("blob");
+  });
+
+  it("on Vercel never falls back to local disk and names both variables", () => {
     expect(() => imageStorageMode({ VERCEL: "1" })).toThrow(
       ImageStorageConfigError,
     );
     expect(() => imageStorageMode({ VERCEL: "1" })).toThrow(
-      /BLOB_READ_WRITE_TOKEN/,
+      /BLOB_STORE_ID.*BLOB_READ_WRITE_TOKEN/,
     );
   });
 });
@@ -54,6 +69,7 @@ describe("storeImage", () => {
     put.mockReset();
     delete process.env.VERCEL;
     delete process.env.BLOB_READ_WRITE_TOKEN;
+    delete process.env.BLOB_STORE_ID;
     delete process.env.NEXT_PUBLIC_BLOB_HOST;
   });
   afterEach(() => {
@@ -98,6 +114,18 @@ describe("storeImage", () => {
     expect(existsSync(localDir)).toBe(false);
   });
 
+  it("on Vercel with only BLOB_STORE_ID uploads without a token option (OIDC)", async () => {
+    process.env.VERCEL = "1";
+    process.env.BLOB_STORE_ID = "store_abc123";
+    process.env.NEXT_PUBLIC_BLOB_HOST = HOST;
+    put.mockResolvedValue({ url: `https://${HOST}/information/x.png` });
+    await storeImage(PNG, PNG_TYPE);
+    const options = put.mock.calls[0][2];
+    expect(options).toMatchObject({ access: "public" });
+    expect("token" in options).toBe(false);
+    expect(existsSync(localDir)).toBe(false);
+  });
+
   it("rejects a Blob URL outside the configured host", async () => {
     process.env.BLOB_READ_WRITE_TOKEN = "test-token";
     process.env.NEXT_PUBLIC_BLOB_HOST = HOST;
@@ -107,10 +135,10 @@ describe("storeImage", () => {
     );
   });
 
-  it("on Vercel without a token fails with a clear error and stores nothing", async () => {
+  it("on Vercel without any credentials fails with a clear error and stores nothing", async () => {
     process.env.VERCEL = "1";
     await expect(storeImage(PNG, PNG_TYPE)).rejects.toThrow(
-      /BLOB_READ_WRITE_TOKEN/,
+      /BLOB_STORE_ID.*BLOB_READ_WRITE_TOKEN/,
     );
     expect(put).not.toHaveBeenCalled();
     expect(existsSync(localDir)).toBe(false);

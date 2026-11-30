@@ -1,8 +1,13 @@
 // The single place that stores uploaded images (spec 0018). In production
-// (VERCEL set) images go to a public Vercel Blob store and a missing token is
-// an error. Everywhere else, without a token, a local-disk implementation is
-// used so development and CI need no Blob store; it can never be used on
+// (VERCEL set) images go to a public Vercel Blob store and missing credentials
+// are an error. Everywhere else, without a token, a local-disk implementation
+// is used so development and CI need no Blob store; it can never be used on
 // Vercel (read-only, ephemeral filesystem, and not a public store).
+//
+// Credentials: classic stores provide BLOB_READ_WRITE_TOKEN; newer stores
+// provide only BLOB_STORE_ID and authenticate with the project's OIDC token
+// (VERCEL_OIDC_TOKEN, injected by Vercel at runtime). The SDK resolves OIDC
+// itself, but only when no `token` option is given.
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -19,13 +24,19 @@ export class ImageStorageConfigError extends Error {
 
 type Env = Record<string, string | undefined>;
 
-/** Which backend to use; throws on Vercel when the token is missing. */
+/**
+ * Which backend to use. On Vercel, Blob is used when either credential is set
+ * and a missing pair throws. Off Vercel, only an explicit token selects Blob:
+ * BLOB_STORE_ID alone is not enough there because OIDC needs a
+ * VERCEL_OIDC_TOKEN that exists only on Vercel (or after `vercel env pull`),
+ * so local development keeps the disk fallback.
+ */
 export function imageStorageMode(env: Env = process.env): "blob" | "local" {
   const token = env.BLOB_READ_WRITE_TOKEN;
   if (env.VERCEL) {
-    if (!token) {
+    if (!token && !env.BLOB_STORE_ID) {
       throw new ImageStorageConfigError(
-        "BLOB_READ_WRITE_TOKEN is not set: connect a public Vercel Blob store to the Production environment.",
+        "No Blob credentials: set BLOB_STORE_ID (newer stores, OIDC) or BLOB_READ_WRITE_TOKEN (classic stores) by connecting a public Vercel Blob store to the Production environment.",
       );
     }
     return "blob";
@@ -53,6 +64,7 @@ export async function storeImage(
   type: ImageType,
 ): Promise<string> {
   const mode = imageStorageMode();
+  const token = process.env.BLOB_READ_WRITE_TOKEN;
   const name = generateImageName(type.ext);
   if (mode === "blob") {
     // The name already carries a random part; Blob adds its own suffix too.
@@ -60,7 +72,8 @@ export async function storeImage(
       access: "public",
       contentType: type.mime,
       addRandomSuffix: true,
-      token: process.env.BLOB_READ_WRITE_TOKEN,
+      // Omit `token` entirely when absent so the SDK can use OIDC.
+      ...(token ? { token } : {}),
     });
     // Never hand out a URL the sanitizer would strip again (wrong host).
     if (!isAllowedImageSrc(result.url)) {

@@ -43,7 +43,12 @@ Vercel Blob, which is free on the Hobby plan within its limits.
    Blob. It must work without a Blob token in local development and CI (for
    example a local-disk implementation behind the same function, served by a
    development-only route), must refuse to use that fallback when `VERCEL` is
-   set, and must fail with a clear error on Vercel if the token is missing.
+   set, and must fail with a clear error on Vercel if no credentials are
+   configured. **Credentials on Vercel** are either `BLOB_READ_WRITE_TOKEN`
+   (classic stores) or `BLOB_STORE_ID` (newer stores, which authenticate with
+   the project's OIDC token that Vercel provides at runtime; the SDK resolves it
+   itself when no `token` option is passed). Both must be accepted; do not pass
+   an undefined `token` that would block the OIDC path.
 7. **Docs:** `.env.example` (names only: the Blob token and the allowed host),
    README deploy section (create the store, limits, what happens at the limit).
 
@@ -64,9 +69,11 @@ None. (Images live inside the sanitized body HTML; Blob is the only new store.)
 
 - In the Vercel dashboard of the project: **Storage → Create → Blob**, store
   access **Public**, connect it to the project for the **Production**
-  environment only (this adds the `BLOB_READ_WRITE_TOKEN` variable). Do not add
-  the token to Preview/Development. Never paste the token into chat, issues or
-  the repo.
+  environment only (this adds `BLOB_READ_WRITE_TOKEN`, or `BLOB_STORE_ID` and
+  `BLOB_WEBHOOK_PUBLIC_KEY` for newer stores that use OIDC). Do not add these to
+  Preview/Development. Never paste a token into chat, issues or the repo.
+- Add `NEXT_PUBLIC_BLOB_HOST` (type Config, Production only): the host of the
+  store's public URLs. OIDC must be enabled for the project (Settings, Security).
 - Be aware of the Hobby limits (about 1 GB storage, 10,000 uncached reads and
   2,000 uploads per month): going over does not bill, but Blob access is blocked
   for 30 days, so images would stop loading. The 3 MB and 20-image caps keep a

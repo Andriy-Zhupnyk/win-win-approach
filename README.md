@@ -156,13 +156,25 @@ fallback that is refused when `VERCEL` is set).
 
 1. In the Vercel dashboard: **Storage > Create > Blob**, store access
    **Public**, connect it to the project for the **Production** environment
-   only. This adds `BLOB_READ_WRITE_TOKEN`. Do not add it to Preview or
-   Development, and never paste it into chat, issues or the repo.
+   only. Do not add the variables to Preview or Development, and never paste
+   them into chat, issues or the repo. Depending on the store type, Vercel adds:
+   - classic stores: `BLOB_READ_WRITE_TOKEN`;
+   - newer stores: `BLOB_STORE_ID` (and `BLOB_WEBHOOK_PUBLIC_KEY`, unused by
+     the app) but no token. They authenticate with the project's OIDC token,
+     which Vercel provides at runtime as `VERCEL_OIDC_TOKEN`. Make sure OIDC is
+     enabled under **Project > Settings > Security**, and redeploy after
+     changing it.
+
+   The app accepts either; on Vercel it fails with a clear error only if both
+   `BLOB_READ_WRITE_TOKEN` and `BLOB_STORE_ID` are missing. Off Vercel, only a
+   token selects Blob; `BLOB_STORE_ID` alone keeps the local-disk fallback.
+
 2. Add `NEXT_PUBLIC_BLOB_HOST` (Production): the host of the store's public
    URLs, e.g. `abc123def456.public.blob.vercel-storage.com` (no scheme, no
-   path). Only images from exactly that host are kept by the sanitizer, so a
-   wrong value makes uploads fail with an error. It is inlined at build time:
-   redeploy after setting or changing it.
+   path). Create it as type **Config** (plain), not Secret: Vercel refuses
+   secrets with the `NEXT_PUBLIC_` prefix. Only images from exactly that host
+   are kept by the sanitizer, so a wrong value makes uploads fail with an
+   error. It is inlined at build time: redeploy after setting or changing it.
 
 Limits: PNG, JPEG, WebP and GIF only (detected from the file contents; SVG is
 refused), at most 3 MB per image and 20 images per language body. Images are
