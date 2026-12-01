@@ -1,6 +1,6 @@
 # 0019 — Import a Word (.docx) file into the editor
 
-**Status:** Backlog
+**Status:** Active
 **Depends on:** 0017, 0018
 
 ## Context / why
@@ -41,6 +41,17 @@ HTML out of the document.
    `data:` URLs. If a limit is exceeded, the whole import fails with a
    translated error and nothing is uploaded beyond what was already stored
    (document this orphan behavior).
+   **Alt text of imported images:** Word files usually carry no description, so
+   imported images arrive with an empty `alt`. The administrator must be able to
+   add or change the description of any image already in the editor (imported or
+   inserted by the 0018 button): select the image, then edit its description in
+   a small translated field/dialog (max 200 characters, same limit as 0018).
+   Imported images without a description are visibly marked in the editor (for
+   example an outline plus a "no description" label, editor-only, never in the
+   stored HTML), and the import hint says that descriptions must be added by
+   hand. Saving is not blocked by an empty description (it is a hint, not a
+   rule), and the sanitizer keeps `alt=""` as today. Found while testing with
+   the real Word files.
 6. Conversion messages from mammoth (unsupported features) are summarized to the
    administrator as a short translated warning, not shown raw.
 
@@ -78,6 +89,10 @@ warning summary, in both `uk.json` and `en.json`.
       oversized file, and a document over the image limits are refused with a
       translated error.
 - [ ] Nothing is saved or published by the import itself.
+- [ ] An administrator can add and edit the description (alt) of any image in the
+      editor; the edit persists after save/publish and is visible in the stored
+      HTML; imported images with an empty description are flagged in the editor
+      only.
 - [ ] `npm run verify` and `npm run deps:verify` pass; CI is green, including e2e.
 
 ## Test plan

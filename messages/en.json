@@ -154,7 +154,21 @@
       "imageSizeMedium": "Medium",
       "imageSizeSmall": "Small",
       "imagePasteRemoved": "Pasted images cannot be kept. Insert them with the Insert image button.",
-      "imageLimit": "A body can contain at most {max} images."
+      "imageLimit": "A body can contain at most {max} images.",
+      "imageNoAlt": "No description",
+      "imageEditDialog": "Image description",
+      "imageEditAlt": "Image description (alt text)",
+      "imageEditHint": "Up to {max} characters. Describes the image for people who cannot see it. An empty description is allowed but not recommended.",
+      "imageEditApply": "Apply",
+      "importDocx": "Import Word file",
+      "importDocxFile": "Word file (.docx)",
+      "importDocxHint": "Import a Word file (.docx, up to {mb} MB): headings, paragraphs, bold, italic, underline, lists, links and pictures are imported. Colors, sizes and fonts are not; tables lose their structure and become plain paragraphs. Descriptions of imported pictures are not taken from the file: add them by hand (click a picture, then fill in its description). Review the result before saving.",
+      "importConfirmTitle": "Confirm import",
+      "importConfirm": "Replace the current text with the content of {name}? The current text of this field will be lost.",
+      "importConfirmYes": "Replace",
+      "importCancel": "Cancel",
+      "importing": "Importing…",
+      "importWarning": "Some parts of the document (for example text boxes or footnotes) could not be imported fully. Check the result."
     },
     "list": {
       "heading": "All versions",
@@ -183,7 +197,14 @@
       "imageMissing": "Choose an image file.",
       "imageTooLarge": "The image is larger than {max} MB. Compress it (for example save it as JPEG or WebP at a lower quality) and try again.",
       "imageType": "Only PNG, JPEG, WebP and GIF images up to 3 MB are accepted (SVG is not allowed). Check that the file really is such an image.",
-      "imageUploadFailed": "The image could not be uploaded. Try again later."
+      "imageUploadFailed": "The image could not be uploaded. Try again later.",
+      "docxMissing": "Choose a Word file (.docx).",
+      "docxTooLarge": "The Word file is larger than {max} MB.",
+      "docxInvalid": "This is not a valid Word (.docx) file. Old .doc files, other formats and renamed files are not accepted.",
+      "docxImageTooLarge": "The document contains a picture larger than {max} MB. Compress it in Word and try again.",
+      "docxImageType": "The document contains a picture that is not a PNG, JPEG, WebP or GIF image. Convert it in Word and try again.",
+      "docxEmpty": "No text or pictures could be imported from this file.",
+      "docxFailed": "The Word file could not be imported. Try again or use another file."
     },
     "proposals": {
       "heading": "Pending proposals",
