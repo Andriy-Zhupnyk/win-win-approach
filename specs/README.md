@@ -49,27 +49,28 @@ A good spec:
 
 ## Current backlog (initial foundation + MVP features, in dependency order)
 
-| #    | Spec                                      | Depends on       |
-| ---- | ----------------------------------------- | ---------------- |
-| 0001 | Project scaffold & quality gates          | —                |
-| 0002 | Core domain model (Prisma schema)         | 0001             |
-| 0003 | Auth & RBAC                               | 0001, 0002       |
-| 0004 | i18n scaffold (uk/en)                     | 0001             |
-| 0005 | Public Information page + version history | 0002, 0004       |
-| 0006 | Personal account area                     | 0003, 0004       |
-| 0007 | Admin content management panel            | 0003, 0005       |
-| 0008 | Discussion module                         | 0002, 0003, 0004 |
-| 0009 | Proposal workflow                         | 0003, 0005, 0007 |
-| 0010 | Harness cost optimization                 | 0001             |
-| 0011 | Guard single-PUBLISHED index vs. drift    | 0007             |
-| 0012 | E2E reliability and README refresh        | 0009, 0010       |
-| 0013 | Logout not undone by in-flight requests   | 0003, 0012       |
-| 0014 | Demo deployment and demo accounts         | 0003, 0005, 0012 |
-| 0015 | Role management UI                        | 0003, 0007, 0014 |
-| 0016 | Responsive layout                         | 0005             |
-| 0017 | Rich text for the Information page        | 0005, 0007       |
-| 0018 | Images in the Information page            | 0017             |
-| 0019 | Import a Word (.docx) file (conditional)  | 0017, 0018       |
+| #    | Spec                                        | Depends on       |
+| ---- | ------------------------------------------- | ---------------- |
+| 0001 | Project scaffold & quality gates            | —                |
+| 0002 | Core domain model (Prisma schema)           | 0001             |
+| 0003 | Auth & RBAC                                 | 0001, 0002       |
+| 0004 | i18n scaffold (uk/en)                       | 0001             |
+| 0005 | Public Information page + version history   | 0002, 0004       |
+| 0006 | Personal account area                       | 0003, 0004       |
+| 0007 | Admin content management panel              | 0003, 0005       |
+| 0008 | Discussion module                           | 0002, 0003, 0004 |
+| 0009 | Proposal workflow                           | 0003, 0005, 0007 |
+| 0010 | Harness cost optimization                   | 0001             |
+| 0011 | Guard single-PUBLISHED index vs. drift      | 0007             |
+| 0012 | E2E reliability and README refresh          | 0009, 0010       |
+| 0013 | Logout not undone by in-flight requests     | 0003, 0012       |
+| 0014 | Demo deployment and demo accounts           | 0003, 0005, 0012 |
+| 0015 | Role management UI                          | 0003, 0007, 0014 |
+| 0016 | Responsive layout                           | 0005             |
+| 0017 | Rich text for the Information page          | 0005, 0007       |
+| 0018 | Images in the Information page              | 0017             |
+| 0019 | Import a Word (.docx) file (conditional)    | 0017, 0018       |
+| 0020 | Next.js security upgrade (16.4.3 to 16.4.6) | —                |
 
 0001–0004 are foundation work and should be done in roughly that order before
 any MVP feature spec starts, since every later spec depends on at least one
