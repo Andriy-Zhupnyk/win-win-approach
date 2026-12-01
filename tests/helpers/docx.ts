@@ -160,3 +160,33 @@ export function buildStyledDocx(bodyXml: string, stylesXml: string): Buffer {
     },
   ]);
 }
+
+export type AlignedParagraph = {
+  text: string;
+  /** The `w:jc` value (left, center, right, both, ...); omitted = no `w:jc`. */
+  jc?: string;
+  /** Word style id, e.g. "Heading1" or "Question". */
+  style?: string;
+  /** Wrap the text in a bold run. */
+  bold?: boolean;
+};
+
+const STYLE_DEFINITIONS =
+  '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style>' +
+  '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/></w:style>' +
+  '<w:style w:type="paragraph" w:styleId="Question"><w:name w:val="Question"/>' +
+  '<w:basedOn w:val="Normal"/><w:rPr><w:b/></w:rPr></w:style>';
+
+/** A .docx made of paragraphs with explicit alignment (spec 0021). */
+export function buildAlignedDocx(paragraphs: AlignedParagraph[]): Buffer {
+  const body = paragraphs
+    .map((p) => {
+      const props =
+        (p.style ? `<w:pStyle w:val="${p.style}"/>` : "") +
+        (p.jc ? `<w:jc w:val="${p.jc}"/>` : "");
+      const run = `<w:r>${p.bold ? "<w:rPr><w:b/></w:rPr>" : ""}<w:t>${p.text}</w:t></w:r>`;
+      return `<w:p>${props ? `<w:pPr>${props}</w:pPr>` : ""}${run}</w:p>`;
+    })
+    .join("");
+  return buildStyledDocx(body, STYLE_DEFINITIONS);
+}

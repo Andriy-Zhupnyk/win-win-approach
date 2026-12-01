@@ -19,7 +19,13 @@ import {
 import { DOCX_MAX_BYTES } from "@/lib/docx-limits";
 import { IMAGE_MAX_BYTES, IMAGES_PER_BODY_MAX } from "@/lib/image-limits";
 import { sanitizeRichText } from "@/lib/rich-text";
-import { buildDocx, buildStyledDocx, buildZip } from "./helpers/docx";
+import { RT_ALIGN_CLASSES } from "@/lib/rich-text-constants";
+import {
+  buildAlignedDocx,
+  buildDocx,
+  buildStyledDocx,
+  buildZip,
+} from "./helpers/docx";
 import { GIF, PNG } from "./helpers/images";
 
 const fixture = (name: string) =>
@@ -101,8 +107,12 @@ describe("importDocx: a structured document", () => {
       const { html } = await importDocx(fixture(name));
       for (const tag of tagsOf(html)) expect(ALLOWED_TAGS.has(tag)).toBe(true);
       expect(html).not.toMatch(
-        /style=|class=|mso-|data:|blob:|<font|<s>|<sup|<sub|<table/i,
+        /style=|mso-|data:|blob:|<font|<s>|<sup|<sub|<table/i,
       );
+      // The only classes are the alignment ones (spec 0021).
+      for (const [, value] of html.matchAll(/class="([^"]*)"/g)) {
+        expect(RT_ALIGN_CLASSES).toContain(value);
+      }
       // Idempotent: the shared sanitizer finds nothing left to remove.
       expect(sanitizeRichText(html)).toBe(html);
       // No empty wrappers.
@@ -272,6 +282,94 @@ describe("importDocx: custom paragraph styles", () => {
     const { html, warnings } = await importDocx(buildStyledDocx(body, styles));
     expect(html).toBe("<p><strong>Why?</strong></p><p>Because.</p>");
     expect(warnings).toBe(0);
+  });
+});
+
+describe("importDocx: paragraph alignment (spec 0021)", () => {
+  it("turns justified, centered and right paragraphs into the existing classes", async () => {
+    const { html } = await importDocx(
+      buildAlignedDocx([
+        { text: "Both", jc: "both" },
+        { text: "Distributed", jc: "distribute" },
+        { text: "Middle", jc: "center" },
+        { text: "Right", jc: "right" },
+        { text: "End", jc: "end" },
+      ]),
+    );
+    expect(html).toBe(
+      '<p class="rt-align-justify">Both</p>' +
+        '<p class="rt-align-justify">Distributed</p>' +
+        '<p class="rt-align-center">Middle</p>' +
+        '<p class="rt-align-right">Right</p>' +
+        '<p class="rt-align-right">End</p>',
+    );
+  });
+
+  it("adds no class for left, start or unspecified alignment", async () => {
+    const { html } = await importDocx(
+      buildAlignedDocx([
+        { text: "Left", jc: "left" },
+        { text: "Start", jc: "start" },
+        { text: "Plain" },
+        { text: "Unknown", jc: "thaiDistribute" },
+      ]),
+    );
+    expect(html).toBe("<p>Left</p><p>Start</p><p>Plain</p><p>Unknown</p>");
+  });
+
+  it("keeps an explicit alignment on headings", async () => {
+    const { html } = await importDocx(
+      buildAlignedDocx([
+        { text: "Title", style: "Heading1", jc: "center" },
+        { text: "Sub", style: "Heading2", jc: "both" },
+        { text: "Plain heading", style: "Heading2" },
+        { text: "Next", style: "Heading1", jc: "right" },
+      ]),
+    );
+    expect(html).toBe(
+      '<h2 class="rt-align-center">Title</h2>' +
+        '<h3 class="rt-align-justify">Sub</h3>' +
+        "<h3>Plain heading</h3>" +
+        '<h2 class="rt-align-right">Next</h2>',
+    );
+  });
+
+  it("keeps the Question style bold together with its alignment", async () => {
+    const { html, warnings } = await importDocx(
+      buildAlignedDocx([
+        { text: "Why?", style: "Question", jc: "both" },
+        { text: "Centered?", style: "Question", jc: "center" },
+        { text: "Plain?", style: "Question" },
+        { text: "Because.", jc: "both", bold: true },
+      ]),
+    );
+    expect(html).toBe(
+      '<p class="rt-align-justify"><strong>Why?</strong></p>' +
+        '<p class="rt-align-center"><strong>Centered?</strong></p>' +
+        "<p><strong>Plain?</strong></p>" +
+        '<p class="rt-align-justify"><strong>Because.</strong></p>',
+    );
+    expect(warnings).toBe(0);
+  });
+
+  it("emits only allowlisted alignment classes and no inline styles", async () => {
+    const { html } = await importDocx(
+      buildAlignedDocx([
+        { text: "A", jc: "both" },
+        { text: "B", style: "Heading1", jc: "center" },
+        { text: "C", style: "Question", jc: "right" },
+      ]),
+    );
+    expect(html).not.toMatch(/style=/);
+    expect(html).not.toContain("::");
+    expect(sanitizeRichText(html)).toBe(html);
+  });
+
+  it("drops an aligned whitespace-only paragraph like any other empty one", async () => {
+    const { html } = await importDocx(
+      buildAlignedDocx([{ text: "   ", jc: "both" }, { text: "x" }]),
+    );
+    expect(html).toBe("<p>x</p>");
   });
 });
 

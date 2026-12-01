@@ -22,6 +22,11 @@ import { IMAGE_MAX_BYTES, IMAGES_PER_BODY_MAX } from "@/lib/image-limits";
 import { storeImage } from "@/lib/image-storage";
 import { sniffImageType, type ImageType } from "@/lib/image-type";
 import { sanitizeRichText } from "@/lib/rich-text";
+import {
+  RT_ALIGNMENTS,
+  rtAlignClass,
+  type RtAlign,
+} from "@/lib/rich-text-constants";
 
 export type DocxImportErrorCode =
   | "missing"
@@ -49,21 +54,100 @@ export type DocxImportResult = { html: string; warnings: number };
 // underline, which the default map drops. Word's Title/Heading 1 -> H2,
 // Heading 2-4 -> H3 (H1 is reserved for the page title). `:fresh` stops
 // consecutive headings from being merged into one element.
-export const DOCX_STYLE_MAP = [
-  "p[style-name='Title'] => h2:fresh",
-  "p[style-name='Heading 1'] => h2:fresh",
-  "p[style-name='Heading 2'] => h3:fresh",
-  "p[style-name='Heading 3'] => h3:fresh",
-  "p[style-name='Heading 4'] => h3:fresh",
+//
+// Paragraph alignment (spec 0021): mammoth reads `<w:jc>` onto the paragraph
+// (`alignment`) but never writes it out, and its style map cannot match on it.
+// So `alignParagraphs` (a transformDocument hook) appends a marker such as
+// "::justify" to the paragraph's style name, and every rule below that maps a
+// style we know also exists in a variant for the marked name, adding the
+// alignment class. Lists are not touched (their rules match on numbering).
+// Alignment on a paragraph with a style that is not listed here (e.g. Heading
+// 5) is not carried over. Alignment inherited from a style definition is only
+// carried over when mammoth reports it on the paragraph, which it does not.
+type StyleRule = { name: string; element: string; suffix?: string };
+
+const STYLE_RULES: StyleRule[] = [
+  { name: "Title", element: "h2" },
+  { name: "Heading 1", element: "h2" },
+  { name: "Heading 2", element: "h3" },
+  { name: "Heading 3", element: "h3" },
+  { name: "Heading 4", element: "h3" },
   // Ukrainian Word style names: UNTESTED against real Word files.
-  "p[style-name='Назва'] => h2:fresh",
-  "p[style-name='Заголовок 1'] => h2:fresh",
-  "p[style-name='Заголовок 2'] => h3:fresh",
-  "p[style-name='Заголовок 3'] => h3:fresh",
-  "p[style-name='Заголовок 4'] => h3:fresh",
+  { name: "Назва", element: "h2" },
+  { name: "Заголовок 1", element: "h2" },
+  { name: "Заголовок 2", element: "h3" },
+  { name: "Заголовок 3", element: "h3" },
+  { name: "Заголовок 4", element: "h3" },
   // Custom bold style "Question" (same name in the English and Ukrainian real
   // Word files): bold comes from the style definition, not from run formatting.
-  "p[style-name='Question'] => p:fresh > strong",
+  { name: "Question", element: "p", suffix: " > strong" },
+];
+
+/** Word `<w:jc>` value -> the existing editor alignment (left = no class). */
+const WORD_ALIGNMENT: Record<string, RtAlign> = {
+  both: "justify",
+  distribute: "justify",
+  center: "center",
+  right: "right",
+  end: "right",
+};
+
+const ALIGN_MARK = "::";
+const RT_ALIGN_NON_DEFAULT = RT_ALIGNMENTS.filter((a) => a !== "left");
+
+const markedName = (name: string, align: RtAlign) =>
+  `${name}${ALIGN_MARK}${align}`;
+
+// The unnamed entry covers plain paragraphs (no style, or "Normal").
+const alignedRules = [{ name: "", element: "p" }, ...STYLE_RULES].flatMap(
+  (rule: StyleRule) =>
+    RT_ALIGN_NON_DEFAULT.map(
+      (align) =>
+        `p[style-name='${markedName(rule.name, align)}'] => ` +
+        `${rule.element}.${rtAlignClass(align)}:fresh${rule.suffix ?? ""}`,
+    ),
+);
+
+const KNOWN_STYLE_NAMES = new Set(
+  ["", "Normal", ...STYLE_RULES.map((rule) => rule.name)].map((name) =>
+    name.toLowerCase(),
+  ),
+);
+
+// mammoth's document elements are untyped (`any` in its typings; its
+// `transforms` helpers are not typed either), so the shape used here is local.
+type DocxElement = {
+  type?: string;
+  children?: DocxElement[];
+  styleName?: string;
+  alignment?: string;
+  numbering?: unknown;
+};
+
+function markAlignedParagraph(paragraph: DocxElement): DocxElement {
+  const align = WORD_ALIGNMENT[paragraph.alignment ?? ""];
+  if (!align || paragraph.numbering) return paragraph;
+  const name = paragraph.styleName ?? "";
+  if (!KNOWN_STYLE_NAMES.has(name.toLowerCase())) return paragraph;
+  // "Normal" has its own default rule; its aligned variant is the unnamed one.
+  const base = name.toLowerCase() === "normal" ? "" : name;
+  return { ...paragraph, styleName: markedName(base, align) };
+}
+
+// The transformDocument hook: walks the whole document (tables, text boxes
+// and all) and marks every aligned paragraph.
+function alignParagraphs(element: DocxElement): DocxElement {
+  const children = element.children?.map(alignParagraphs);
+  const next = children ? { ...element, children } : element;
+  return next.type === "paragraph" ? markAlignedParagraph(next) : next;
+}
+
+export const DOCX_STYLE_MAP = [
+  ...STYLE_RULES.map(
+    (rule) =>
+      `p[style-name='${rule.name}'] => ${rule.element}:fresh${rule.suffix ?? ""}`,
+  ),
+  ...alignedRules,
   "u => u",
 ];
 
@@ -197,7 +281,7 @@ function cleanBeforeSanitize(html: string): string {
       )
       .replace(/<ol><li id="footnote-\d+">[\s\S]*?<\/li><\/ol>/g, "")
       // Whitespace-only paragraphs (Word uses them as spacing).
-      .replace(/<p>(\s|&nbsp;| )*<\/p>/g, "")
+      .replace(/<p(?: class="[^"]*")?>(\s|&nbsp;| )*<\/p>/g, "")
   );
 }
 
@@ -233,6 +317,7 @@ export async function importDocx(bytes: Buffer): Promise<DocxImportResult> {
       { buffer: bytes },
       {
         styleMap: DOCX_STYLE_MAP,
+        transformDocument: alignParagraphs,
         includeDefaultStyleMap: true,
         convertImage: mammoth.images.imgElement(async (image) => {
           // Failures are recorded rather than thrown: mammoth may swallow a
