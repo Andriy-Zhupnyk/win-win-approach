@@ -159,6 +159,13 @@ model InformationVersion {
   // Prisma does NOT propose dropping the index, and `@@index(where:)` is not
   // supported. tests/single-published-index.test.ts fails if the index ever
   // goes missing after `migrate deploy`.
+  //
+  // Spec 0022: a second partial unique index,
+  // "InformationVersion_live_label_key" (migration
+  // 20261201120000_unique_information_version_label), makes the normalized
+  // label (lower(btrim("versionLabel"))) unique among PUBLISHED and DRAFT
+  // rows. Also absent here for the same reason; do not drop it.
+  // tests/unique-version-label-index.test.ts guards it.
   @@index([status])
 }
 
