@@ -2,13 +2,18 @@
 
 import { BodyFormat } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { createTranslator, hasLocale } from "next-intl";
 import { requireAdmin } from "@/lib/admin-guard";
 import { IMAGES_PER_BODY_MAX } from "@/lib/image-limits";
 import {
+  createDraftFromVersion,
   createVersion,
+  DuplicateLabelError,
   PublishConflictError,
   publishVersion,
+  updateVersion,
+  VersionNotEditableError,
   VersionNotFoundError,
 } from "@/lib/information-admin";
 import {
@@ -29,8 +34,9 @@ import uk from "@/messages/uk.json";
 
 export type CreateVersionState = {
   error?: string;
-  // Which button succeeded; the form clears itself on success.
-  success?: "draft" | "published";
+  // Which button succeeded; the form clears itself on success (not on "saved",
+  // which is the edit form: it keeps what was saved).
+  success?: "draft" | "published" | "saved";
   // Echoed back on error so the form keeps what was typed.
   values?: {
     versionLabel: string;
@@ -41,6 +47,8 @@ export type CreateVersionState = {
   };
 };
 
+export type DraftFromVersionState = { error?: string };
+
 export type PublishVersionState = { error?: string; success?: boolean };
 
 export type ReviewProposalState = { error?: string; success?: boolean };
@@ -49,16 +57,49 @@ const MESSAGES: Record<AppLocale, typeof en> = { en, uk };
 
 // Locale handling and `createTranslator` mirror
 // app/[locale]/register/actions.ts (see the rationale there).
-function translatorFor(formData: FormData) {
+function localeFor(formData: FormData): AppLocale {
   const localeRaw = String(formData.get("locale") ?? "");
-  const locale = hasLocale(routing.locales, localeRaw)
+  return hasLocale(routing.locales, localeRaw)
     ? localeRaw
     : routing.defaultLocale;
+}
+
+function translatorFor(formData: FormData) {
+  const locale = localeFor(formData);
   return createTranslator({
     locale,
     messages: MESSAGES[locale],
     namespace: "admin.errors",
   });
+}
+
+type Translate = ReturnType<typeof translatorFor>;
+
+type FormValues = NonNullable<CreateVersionState["values"]>;
+
+type ParsedVersionForm =
+  | { error: string; values: FormValues }
+  | {
+      error?: undefined;
+      values: FormValues;
+      input: {
+        versionLabel: string;
+        title: string;
+        body: string;
+        titleUk: string | null;
+        bodyUk: string | null;
+      };
+    };
+
+function readValues(formData: FormData): FormValues {
+  const text = (name: string) => String(formData.get(name) ?? "").trim();
+  return {
+    versionLabel: text("versionLabel"),
+    title: text("title"),
+    body: text("body"),
+    titleUk: text("titleUk"),
+    bodyUk: text("bodyUk"),
+  };
 }
 
 // Refreshes the admin list (the action's own page) and the public pages.
@@ -67,30 +108,11 @@ function revalidateInformation() {
 }
 
 /**
- * Creates an InformationVersion (spec 0007) either as a private DRAFT or, when
- * the form's `intent` is "publish", directly as the new PUBLISHED version
- * (archiving the previous one atomically). ADMIN only.
+ * Validation shared by creating and editing a version (specs 0007, 0017,
+ * 0018, 0022): required fields, limits, the rich-text sanitizer and the image
+ * count. The sanitizer is the only thing that decides what is stored.
  */
-export async function createVersionAction(
-  _prevState: CreateVersionState,
-  formData: FormData,
-): Promise<CreateVersionState> {
-  const t = translatorFor(formData);
-  const text = (name: string) => String(formData.get(name) ?? "").trim();
-  const values = {
-    versionLabel: text("versionLabel"),
-    title: text("title"),
-    body: text("body"),
-    titleUk: text("titleUk"),
-    bodyUk: text("bodyUk"),
-  };
-  const publish = formData.get("intent") === "publish";
-
-  const admin = await requireAdmin(t);
-  if ("error" in admin) {
-    return { error: admin.error, values };
-  }
-
+function parseVersionForm(values: FormValues, t: Translate): ParsedVersionForm {
   if (!values.versionLabel) {
     return { error: t("versionLabelRequired"), values };
   }
@@ -144,28 +166,137 @@ export async function createVersionAction(
     };
   }
 
+  return {
+    values: clean,
+    input: {
+      versionLabel: values.versionLabel,
+      title: values.title,
+      body,
+      titleUk: values.titleUk || null,
+      bodyUk: isRichTextEmpty(bodyUk) ? null : bodyUk,
+    },
+  };
+}
+
+/**
+ * Creates an InformationVersion (spec 0007) either as a private DRAFT or, when
+ * the form's `intent` is "publish", directly as the new PUBLISHED version
+ * (archiving the previous one atomically). ADMIN only.
+ */
+export async function createVersionAction(
+  _prevState: CreateVersionState,
+  formData: FormData,
+): Promise<CreateVersionState> {
+  const t = translatorFor(formData);
+  const publish = formData.get("intent") === "publish";
+
+  const values = readValues(formData);
+
+  const admin = await requireAdmin(t);
+  if ("error" in admin) {
+    return { error: admin.error, values };
+  }
+  // Only an administrator's payload is ever run through the sanitizer.
+  const parsed = parseVersionForm(values, t);
+  if (parsed.error !== undefined) {
+    return { error: parsed.error, values: parsed.values };
+  }
+
   try {
     await createVersion(
-      {
-        versionLabel: values.versionLabel,
-        title: values.title,
-        body,
-        titleUk: values.titleUk || null,
-        bodyUk: isRichTextEmpty(bodyUk) ? null : bodyUk,
-        bodyFormat: BodyFormat.HTML,
-        authorId: admin.id,
-      },
+      { ...parsed.input, bodyFormat: BodyFormat.HTML, authorId: admin.id },
       publish,
     );
   } catch (error) {
+    if (error instanceof DuplicateLabelError) {
+      return { error: t("duplicateLabel"), values: parsed.values };
+    }
     if (error instanceof PublishConflictError) {
-      return { error: t("publishConflict"), values: clean };
+      return { error: t("publishConflict"), values: parsed.values };
     }
     throw error;
   }
 
   revalidateInformation();
   return { success: publish ? "published" : "draft" };
+}
+
+/**
+ * Edits a PUBLISHED or DRAFT version in place (spec 0022). ADMIN only (role
+ * re-read from the database; the actor is the session, never a form field).
+ * An ARCHIVED or unknown id is refused and nothing changes.
+ */
+export async function updateVersionAction(
+  _prevState: CreateVersionState,
+  formData: FormData,
+): Promise<CreateVersionState> {
+  const t = translatorFor(formData);
+  const id = String(formData.get("id") ?? "");
+
+  const values = readValues(formData);
+
+  const admin = await requireAdmin(t);
+  if ("error" in admin) {
+    return { error: admin.error, values };
+  }
+  // Only an administrator's payload is ever run through the sanitizer.
+  const parsed = parseVersionForm(values, t);
+  if (parsed.error !== undefined) {
+    return { error: parsed.error, values: parsed.values };
+  }
+
+  try {
+    await updateVersion(id, parsed.input);
+  } catch (error) {
+    if (error instanceof VersionNotEditableError) {
+      return { error: t("versionNotEditable"), values: parsed.values };
+    }
+    if (error instanceof DuplicateLabelError) {
+      return { error: t("duplicateLabel"), values: parsed.values };
+    }
+    if (error instanceof PublishConflictError) {
+      return { error: t("publishConflict"), values: parsed.values };
+    }
+    throw error;
+  }
+
+  revalidateInformation();
+  return { success: "saved", values: parsed.values };
+}
+
+/**
+ * "Create a draft from this version" (spec 0022): copies any version into a
+ * new DRAFT and opens its edit form. Never changes the source. ADMIN only.
+ */
+export async function createDraftFromVersionAction(
+  _prevState: DraftFromVersionState,
+  formData: FormData,
+): Promise<DraftFromVersionState> {
+  const t = translatorFor(formData);
+
+  const admin = await requireAdmin(t);
+  if ("error" in admin) {
+    return { error: admin.error };
+  }
+
+  let draftId: string;
+  try {
+    draftId = (
+      await createDraftFromVersion(String(formData.get("id") ?? ""), admin.id)
+    ).id;
+  } catch (error) {
+    if (error instanceof VersionNotFoundError) {
+      return { error: t("versionNotFound") };
+    }
+    if (error instanceof DuplicateLabelError) {
+      return { error: t("duplicateLabel") };
+    }
+    throw error;
+  }
+
+  revalidateInformation();
+  // redirect() throws, so it stays outside the try block.
+  redirect(`/${localeFor(formData)}/admin/versions/${draftId}/edit`);
 }
 
 /** Publishes an existing DRAFT, archiving the current one. ADMIN only. */
@@ -185,6 +316,9 @@ export async function publishVersionAction(
   } catch (error) {
     if (error instanceof VersionNotFoundError) {
       return { error: t("draftNotFound") };
+    }
+    if (error instanceof DuplicateLabelError) {
+      return { error: t("duplicateLabel") };
     }
     if (error instanceof PublishConflictError) {
       return { error: t("publishConflict") };

@@ -1,6 +1,7 @@
 import { InformationStatus } from "@prisma/client";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { AdminVersionForm } from "@/components/admin-version-form";
+import { DraftFromVersionButton } from "@/components/draft-from-version-button";
 import { PublishVersionButton } from "@/components/publish-version-button";
 import { ReviewProposalForm } from "@/components/review-proposal-form";
 import { Link } from "@/i18n/navigation";
@@ -125,9 +126,21 @@ export default async function AdminPage() {
                     }),
                   })}
                 </p>
-                {version.status === InformationStatus.DRAFT ? (
-                  <PublishVersionButton id={version.id} />
-                ) : null}
+                <div className="flex flex-wrap items-center gap-3">
+                  {version.status === InformationStatus.ARCHIVED ? null : (
+                    <Link
+                      href={`/admin/versions/${version.id}/edit`}
+                      className="rounded border border-zinc-400 px-3 py-1 text-sm dark:border-zinc-600"
+                    >
+                      {t("list.edit")}
+                    </Link>
+                  )}
+                  {version.status === InformationStatus.DRAFT ? (
+                    <PublishVersionButton id={version.id} />
+                  ) : (
+                    <DraftFromVersionButton id={version.id} />
+                  )}
+                </div>
               </li>
             ))}
           </ul>
