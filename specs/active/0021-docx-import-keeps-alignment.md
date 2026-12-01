@@ -1,6 +1,6 @@
 # 0021 — Word import keeps paragraph alignment
 
-**Status:** Backlog
+**Status:** Active
 **Depends on:** 0017, 0019
 
 ## Context / why

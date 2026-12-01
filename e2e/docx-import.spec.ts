@@ -5,7 +5,7 @@ import { PrismaClient, Role } from "@prisma/client";
 import { hash } from "bcryptjs";
 import { test, expect, type Page } from "@playwright/test";
 import en from "../messages/en.json";
-import { buildDocx } from "../tests/helpers/docx";
+import { buildAlignedDocx, buildDocx } from "../tests/helpers/docx";
 
 // Spec 0019 test plan: an administrator imports a small .docx with one image
 // and sees it in the editor; nothing is saved by the import; a renamed text
@@ -176,6 +176,39 @@ test("admin adds a description to an imported image that has none", async ({
   expect(stored).not.toContain("rt-img-no-alt");
   expect(stored).not.toContain(m.editor.imageNoAlt);
   // Still review only: nothing was saved.
+  expect(
+    await prisma.informationVersion.count({ where: { authorId: adminId } }),
+  ).toBe(0);
+});
+
+test("imported justified and centered paragraphs keep their alignment in the editor", async ({
+  page,
+}) => {
+  await login(page, adminEmail);
+  await page.goto("/en/admin");
+  const body = page.getByTestId("editor-body");
+  await expect(body).toBeVisible();
+  await page.getByTestId("editor-body-docx-file").setInputFiles({
+    name: "aligned.docx",
+    mimeType:
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    buffer: buildAlignedDocx([
+      { text: "Centered heading", style: "Heading1", jc: "center" },
+      { text: "Justified imported paragraph.", jc: "both" },
+      { text: "Left imported paragraph." },
+    ]),
+  });
+  const justified = body.locator("p", {
+    hasText: "Justified imported paragraph.",
+  });
+  await expect(justified).toHaveCount(1);
+  await expect(justified).toHaveClass(/rt-align-justify/);
+  await expect(justified).toHaveCSS("text-align", "justify");
+  await expect(body.locator("h2")).toHaveCSS("text-align", "center");
+  await expect(
+    body.locator("p", { hasText: "Left imported paragraph." }),
+  ).not.toHaveCSS("text-align", "justify");
+  // Review only: nothing was saved.
   expect(
     await prisma.informationVersion.count({ where: { authorId: adminId } }),
   ).toBe(0);
