@@ -22,7 +22,8 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: /(admin|rich-text|information-images)\.spec\.ts$/,
+      testIgnore:
+        /(admin|rich-text|information-images|edit-version)\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
     },
     {
@@ -48,6 +49,14 @@ export default defineConfig({
       name: "chromium-images",
       testMatch: /information-images\.spec\.ts$/,
       dependencies: ["chromium-rich-text"],
+      fullyParallel: false,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // Spec 0022: edits and replaces the single PUBLISHED version; runs last.
+      name: "chromium-edit-version",
+      testMatch: /edit-version\.spec\.ts$/,
+      dependencies: ["chromium-images"],
       fullyParallel: false,
       use: { ...devices["Desktop Chrome"] },
     },
