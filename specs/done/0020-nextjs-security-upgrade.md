@@ -1,6 +1,6 @@
 # 0020 — Next.js security upgrade (16.4.3 to 16.4.6)
 
-**Status:** Active
+**Status:** Done (merged in #21)
 **Depends on:** —
 
 ## Context / why
