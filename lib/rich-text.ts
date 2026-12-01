@@ -90,3 +90,24 @@ export function isRichTextEmpty(html: string): boolean {
   const text = sanitizeHtml(html, { allowedTags: [], allowedAttributes: {} });
   return text.replace(/&nbsp;| /g, " ").trim() === "";
 }
+
+/**
+ * Spec 0022: shows a PLAIN body (text paragraphs split on blank lines, as the
+ * public page renders it) to the rich-text editor as simple HTML paragraphs.
+ * Everything is escaped; saving then stores it as HTML.
+ */
+export function plainTextToHtml(text: string): string {
+  return text
+    .split(/\n{2,}/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean)
+    .map(
+      (paragraph) =>
+        `<p>${paragraph
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/\n/g, "<br>")}</p>`,
+    )
+    .join("");
+}

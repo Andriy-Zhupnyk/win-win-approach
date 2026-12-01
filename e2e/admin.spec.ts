@@ -124,7 +124,11 @@ for (const { code, messages } of LOCALES) {
       .getByRole("button", { name: m.list.publish })
       .click();
     await expect(row).toContainText(m.status.PUBLISHED);
-    await expect(row.getByRole("button")).toHaveCount(0);
+    // No "Publish" button any more (spec 0022 adds "Create a draft from this
+    // version" and "Edit" to a published row).
+    await expect(row.getByRole("button", { name: m.list.publish })).toHaveCount(
+      0,
+    );
     await expect(page.getByTestId(`admin-version-BASE ${runId}`)).toContainText(
       m.status.ARCHIVED,
     );

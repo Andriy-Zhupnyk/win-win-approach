@@ -1,6 +1,6 @@
 # 0022 — Unique version labels, editing the current version, draft from archive
 
-**Status:** Backlog
+**Status:** Active
 **Depends on:** 0007, 0017, 0018
 
 ## Context / why

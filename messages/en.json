@@ -99,7 +99,9 @@
       "saveDraft": "Save as draft",
       "publish": "Publish",
       "savedDraft": "Draft saved.",
-      "published": "Version published."
+      "published": "Version published.",
+      "save": "Save changes",
+      "saved": "Changes saved."
     },
     "editor": {
       "toolbar": "Text formatting",
@@ -174,7 +176,13 @@
       "heading": "All versions",
       "empty": "There are no versions yet.",
       "updatedOn": "Updated {date}",
-      "publish": "Publish"
+      "publish": "Publish",
+      "edit": "Edit",
+      "draftFrom": "Create a draft from this version"
+    },
+    "edit": {
+      "heading": "Edit version {label}",
+      "back": "Back to admin"
     },
     "status": {
       "DRAFT": "Draft",
@@ -191,6 +199,9 @@
       "bodyTooLong": "Bodies must be at most {max} characters.",
       "draftNotFound": "This draft no longer exists or is already published.",
       "publishConflict": "Another version was published at the same time. Reload and try again.",
+      "duplicateLabel": "Another version already has this label (letter case and surrounding spaces are ignored). Choose a different label.",
+      "versionNotEditable": "This version cannot be edited: it does not exist or is archived. Use \"Create a draft from this version\" instead.",
+      "versionNotFound": "This version no longer exists.",
       "proposalNotPending": "This proposal no longer exists or has already been reviewed.",
       "noteTooLong": "The review note must be at most {max} characters.",
       "tooManyImages": "A body can contain at most {max} images.",
