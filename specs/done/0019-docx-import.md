@@ -1,6 +1,6 @@
 # 0019 — Import a Word (.docx) file into the editor
 
-**Status:** Active
+**Status:** Done (merged in #20)
 **Depends on:** 0017, 0018
 
 ## Context / why
