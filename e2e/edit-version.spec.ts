@@ -145,7 +145,7 @@ test("a duplicate label is refused, in both locales", async ({ page }) => {
       .getByLabel(messages.admin.form.versionLabel)
       .fill(` ed old ${runId} `);
     await page.getByRole("button", { name: messages.admin.form.save }).click();
-    await expect(page.getByRole("alert")).toHaveText(
+    await expect(page.locator("form p[role=alert]")).toHaveText(
       messages.admin.errors.duplicateLabel,
     );
   }
@@ -156,7 +156,9 @@ test("a duplicate label is refused, in both locales", async ({ page }) => {
   await page.getByLabel(m.form.title, { exact: true }).fill("Dup");
   await page.getByTestId("editor-body").fill("Dup body");
   await page.getByRole("button", { name: m.form.saveDraft }).click();
-  await expect(page.getByRole("alert")).toHaveText(m.errors.duplicateLabel);
+  await expect(page.locator("form p[role=alert]")).toHaveText(
+    m.errors.duplicateLabel,
+  );
 
   const unchanged = await prisma.informationVersion.findUniqueOrThrow({
     where: { id: live.id },
@@ -194,10 +196,13 @@ test("a draft is created from an archived version, which has no edit action", as
   await page.goto("/en/admin");
   await row.getByRole("button", { name: m.list.draftFrom }).click();
 
+  // The server action redirects to the new draft's edit form: wait for it
+  // before looking the draft up.
+  await expect(page).toHaveURL(/\/en\/admin\/versions\/[^/]+\/edit$/);
   const draft = await prisma.informationVersion.findFirstOrThrow({
     where: { versionLabel: `ED ARCH ${runId} (copy)` },
   });
-  await expect(page).toHaveURL(`/en/admin/versions/${draft.id}/edit`);
+  expect(page.url()).toContain(`/en/admin/versions/${draft.id}/edit`);
   await expect(page.getByLabel(m.form.title, { exact: true })).toHaveValue(
     `Archived title ${runId}`,
   );
