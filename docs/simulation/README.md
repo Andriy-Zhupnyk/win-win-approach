@@ -276,6 +276,17 @@ cohort), all with stable English ids. A scenario name that starts with `=`, `+`,
 not run it as a formula. The file name is a slug of the scenario name, or
 `simulation`.
 
+**When the database is unavailable (spec 0028).** The simulator runs in the
+browser, so a failing scenario query only switches the saving features off. For
+a logged-in viewer the "My scenarios" panel is replaced by a notice (export of
+the displayed result stays); a `?shared=` link that cannot be read opens the
+simulator with defaults and a notice (an unknown token is still silent). Every
+scenario Server Action returns `{ ok: false, error: "unavailable" }` instead of
+throwing and the form keeps its values. Only database errors
+(`lib/database-error.ts`) are absorbed, and only the error name and code are
+logged; other errors still propagate. `/simulation/shared/[token]` is
+unchanged: a database failure there stays an error, never a 404.
+
 Not part of spec 0025: publishing to a gallery, discussions about scenarios and
 forks between users. Scenario comparison came with spec 0026 (next section).
 

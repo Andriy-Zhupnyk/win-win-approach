@@ -2,6 +2,7 @@
 
 import { createTranslator, hasLocale } from "next-intl";
 import { routing } from "@/i18n/routing";
+import { isDatabaseError, logDatabaseError } from "@/lib/database-error";
 import {
   MAX_SCENARIOS_PER_USER,
   SCENARIO_NAME_MAX_LENGTH,
@@ -39,7 +40,8 @@ export type ScenarioErrorCode =
   | "name_too_long"
   | "limit_reached"
   | "invalid_input"
-  | "invalid_request";
+  | "invalid_request"
+  | "unavailable";
 
 export type ScenarioFailure = {
   ok: false;
@@ -115,6 +117,24 @@ function prepare(payload: {
   };
 }
 
+const unavailable: ScenarioFailure = { ok: false, error: "unavailable" };
+
+/**
+ * Turns a database failure into the typed `unavailable` result (spec 0028).
+ * Any other error is a bug and is rethrown.
+ */
+async function guarded<T>(
+  operation: () => Promise<T>,
+): Promise<T | ScenarioFailure> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (!isDatabaseError(error)) throw error;
+    logDatabaseError("simulation scenarios", error);
+    return unavailable;
+  }
+}
+
 const isFailure = (value: unknown): value is ScenarioFailure =>
   isRecord(value) && value.ok === false;
 
@@ -126,14 +146,16 @@ export async function saveScenario(payload: {
   name: string;
   values: Record<string, unknown>;
 }): Promise<ScenarioResult> {
-  const viewer = await viewerId();
-  if (typeof viewer !== "string") return viewer;
-  const data = prepare(payload ?? {});
-  if (isFailure(data)) return data;
-  if ((await countScenarios(viewer)) >= MAX_SCENARIOS_PER_USER) {
-    return { ok: false, error: "limit_reached" };
-  }
-  return { ok: true, scenario: await createScenario(viewer, data) };
+  return guarded<ScenarioResult>(async () => {
+    const viewer = await viewerId();
+    if (typeof viewer !== "string") return viewer;
+    const data = prepare(payload ?? {});
+    if (isFailure(data)) return data;
+    if ((await countScenarios(viewer)) >= MAX_SCENARIOS_PER_USER) {
+      return { ok: false, error: "limit_reached" };
+    }
+    return { ok: true, scenario: await createScenario(viewer, data) };
+  });
 }
 
 export async function updateScenario(payload: {
@@ -141,26 +163,30 @@ export async function updateScenario(payload: {
   name: string;
   values: Record<string, unknown>;
 }): Promise<ScenarioResult> {
-  const viewer = await viewerId();
-  if (typeof viewer !== "string") return viewer;
-  const id = idOf(payload ?? {});
-  if (id === null) return notFound;
-  const data = prepare(payload);
-  if (isFailure(data)) return data;
-  const scenario = await overwriteScenario(id, viewer, data);
-  return scenario ? { ok: true, scenario } : notFound;
+  return guarded<ScenarioResult>(async () => {
+    const viewer = await viewerId();
+    if (typeof viewer !== "string") return viewer;
+    const id = idOf(payload ?? {});
+    if (id === null) return notFound;
+    const data = prepare(payload);
+    if (isFailure(data)) return data;
+    const scenario = await overwriteScenario(id, viewer, data);
+    return scenario ? { ok: true, scenario } : notFound;
+  });
 }
 
 /** Returns the stored input and result as they are: never recomputes. */
 export async function loadScenario(payload: {
   id: string;
 }): Promise<ScenarioResult> {
-  const viewer = await viewerId();
-  if (typeof viewer !== "string") return viewer;
-  const id = idOf(payload ?? {});
-  if (id === null) return notFound;
-  const scenario = await getScenario(id, viewer);
-  return scenario ? { ok: true, scenario } : notFound;
+  return guarded<ScenarioResult>(async () => {
+    const viewer = await viewerId();
+    if (typeof viewer !== "string") return viewer;
+    const id = idOf(payload ?? {});
+    if (id === null) return notFound;
+    const scenario = await getScenario(id, viewer);
+    return scenario ? { ok: true, scenario } : notFound;
+  });
 }
 
 /** Appends a translated "copy" label, keeping the name within its limit. */
@@ -182,42 +208,48 @@ export async function duplicateScenario(payload: {
   id: string;
   locale?: string;
 }): Promise<ScenarioResult> {
-  const viewer = await viewerId();
-  if (typeof viewer !== "string") return viewer;
-  const id = idOf(payload ?? {});
-  if (id === null) return notFound;
-  const original = await getScenario(id, viewer);
-  if (!original) return notFound;
-  if ((await countScenarios(viewer)) >= MAX_SCENARIOS_PER_USER) {
-    return { ok: false, error: "limit_reached" };
-  }
-  const scenario = await copyScenario(
-    id,
-    viewer,
-    copyName(original.name, payload.locale),
-  );
-  return scenario ? { ok: true, scenario } : notFound;
+  return guarded<ScenarioResult>(async () => {
+    const viewer = await viewerId();
+    if (typeof viewer !== "string") return viewer;
+    const id = idOf(payload ?? {});
+    if (id === null) return notFound;
+    const original = await getScenario(id, viewer);
+    if (!original) return notFound;
+    if ((await countScenarios(viewer)) >= MAX_SCENARIOS_PER_USER) {
+      return { ok: false, error: "limit_reached" };
+    }
+    const scenario = await copyScenario(
+      id,
+      viewer,
+      copyName(original.name, payload.locale),
+    );
+    return scenario ? { ok: true, scenario } : notFound;
+  });
 }
 
 export async function deleteScenario(payload: {
   id: string;
 }): Promise<DeleteResult> {
-  const viewer = await viewerId();
-  if (typeof viewer !== "string") return viewer;
-  const id = idOf(payload ?? {});
-  if (id === null) return notFound;
-  return (await removeScenario(id, viewer)) ? { ok: true } : notFound;
+  return guarded<DeleteResult>(async () => {
+    const viewer = await viewerId();
+    if (typeof viewer !== "string") return viewer;
+    const id = idOf(payload ?? {});
+    if (id === null) return notFound;
+    return (await removeScenario(id, viewer)) ? { ok: true } : notFound;
+  });
 }
 
 export async function setScenarioSharing(payload: {
   id: string;
   shared: boolean;
 }): Promise<SharingResult> {
-  const viewer = await viewerId();
-  if (typeof viewer !== "string") return viewer;
-  const id = idOf(payload ?? {});
-  if (id === null) return notFound;
-  if (typeof payload.shared !== "boolean") return invalidRequest;
-  const scenario = await changeScenarioSharing(id, viewer, payload.shared);
-  return scenario ? { ok: true, scenario } : notFound;
+  return guarded<SharingResult>(async () => {
+    const viewer = await viewerId();
+    if (typeof viewer !== "string") return viewer;
+    const id = idOf(payload ?? {});
+    if (id === null) return notFound;
+    if (typeof payload.shared !== "boolean") return invalidRequest;
+    const scenario = await changeScenarioSharing(id, viewer, payload.shared);
+    return scenario ? { ok: true, scenario } : notFound;
+  });
 }
