@@ -15,8 +15,17 @@ const KINDS = {
 
 export function LifeCycleBar({
   segments,
+  axisMax,
+  compact = false,
 }: {
   segments: readonly LifeCycleSegment[];
+  /**
+   * The age at the right edge of the bar. Defaults to the life expectancy;
+   * the comparison (spec 0026) passes the longest one so bars line up.
+   */
+  axisMax?: number;
+  /** Hides the segment list (the comparison shows one shared legend). */
+  compact?: boolean;
 }) {
   const t = useTranslations("simulation");
   const format = useFormatter();
@@ -30,7 +39,8 @@ export function LifeCycleBar({
   if (!childhood || !working || !free) return null;
 
   const life = free.to;
-  const pct = (age: number) => `${(age / life) * 100}%`;
+  const scale = Math.max(axisMax ?? life, life);
+  const pct = (age: number) => `${(age / scale) * 100}%`;
   const names: Record<LifeCycleSegment["kind"], string> = {
     childhood: t("page.result.childhood"),
     working: t("terms.workingPeriod"),
@@ -58,7 +68,7 @@ export function LifeCycleBar({
                 key={segment.kind}
                 className={KINDS[segment.kind].swatch}
                 style={{
-                  width: `${((segment.to - segment.from) / life) * 100}%`,
+                  width: `${((segment.to - segment.from) / scale) * 100}%`,
                 }}
               />
             ))}
@@ -85,29 +95,54 @@ export function LifeCycleBar({
           {t("page.result.ageAxis")}
         </p>
       </div>
-      <ul className="mt-3 grid gap-1 text-sm">
-        {segments.map((segment) => (
-          <li key={segment.kind} className="flex items-start gap-2">
-            <span
-              aria-hidden="true"
-              className={`mt-1 inline-block h-3 w-3 shrink-0 rounded-sm ${KINDS[segment.kind].swatch}`}
-            />
-            <span className="min-w-0">
-              <span className="font-medium">{names[segment.kind]}</span>
-              {": "}
-              {num(segment.from)}–{num(segment.to)}
-              {" ("}
-              {t("page.values.years", {
-                value: num(segment.to - segment.from),
-              })}
-              {")"}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {compact ? null : (
+        <ul className="mt-3 grid gap-1 text-sm">
+          {segments.map((segment) => (
+            <li key={segment.kind} className="flex items-start gap-2">
+              <span
+                aria-hidden="true"
+                className={`mt-1 inline-block h-3 w-3 shrink-0 rounded-sm ${KINDS[segment.kind].swatch}`}
+              />
+              <span className="min-w-0">
+                <span className="font-medium">{names[segment.kind]}</span>
+                {": "}
+                {num(segment.from)}–{num(segment.to)}
+                {" ("}
+                {t("page.values.years", {
+                  value: num(segment.to - segment.from),
+                })}
+                {")"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="mt-2 text-sm font-medium">
         {t("page.result.endMarker", { age: num(working.to) })}
       </p>
     </div>
+  );
+}
+
+/** Colors and names of the three life-cycle segments, shown once. */
+export function LifeCycleLegend() {
+  const t = useTranslations("simulation");
+  const items = [
+    { kind: "childhood", name: t("page.result.childhood") },
+    { kind: "working", name: t("terms.workingPeriod") },
+    { kind: "free", name: t("terms.workFreePeriod") },
+  ] as const;
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      {items.map(({ kind, name }) => (
+        <li key={kind} className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className={`inline-block h-3 w-3 shrink-0 rounded-sm ${KINDS[kind].swatch}`}
+          />
+          {name}
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -1,13 +1,14 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { AgeStructure } from "@/components/simulation/age-structure";
 import {
   MODES,
   modeShowing,
   type SimulationMode,
 } from "@/components/simulation/modes";
+import { ComparisonView } from "@/components/simulation/compare-view";
 import { ParameterSections } from "@/components/simulation/parameter-sections";
 import { downloadText } from "@/components/simulation/download";
 import { ResultsPanel } from "@/components/simulation/results-panel";
@@ -17,6 +18,7 @@ import type {
   SharedScenario,
   StoredScenario,
 } from "@/lib/simulation-scenarios";
+import type { CompareItem } from "@/lib/simulation/compare";
 import { runSimulation, type SimulationResult } from "@/lib/simulation/engine";
 import { exportFileName, toCsv, toJson } from "@/lib/simulation/export";
 import {
@@ -93,6 +95,10 @@ export function SimulationWorkbench({
         }
       : null,
   );
+  // The open comparison (spec 0026). Opening it mounts the view, which moves
+  // the focus to its heading.
+  const [comparison, setComparison] = useState<CompareItem[] | null>(null);
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
   // Name of the loaded, saved or shared-link scenario, for the export.
   const [scenarioName, setScenarioName] = useState<string | null>(
     sharedScenario?.name ?? null,
@@ -188,6 +194,11 @@ export function SimulationWorkbench({
     setScenarioName(scenario.name);
   }
 
+  function closeComparison() {
+    setComparison(null);
+    resultsHeading.current?.focus();
+  }
+
   function exportRun(kind: "json" | "csv") {
     if (!last) return;
     const run = { name: scenarioName, ...last };
@@ -229,216 +240,237 @@ export function SimulationWorkbench({
     last !== null && last.result.modelVersion !== MODEL_VERSION;
 
   return (
-    <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start">
-      <div className="min-w-0">
-        <h2 className="text-xl font-semibold">
-          {t("simulation.page.settingsHeading")}
-        </h2>
+    <>
+      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start">
+        <div className="min-w-0">
+          <h2 className="text-xl font-semibold">
+            {t("simulation.page.settingsHeading")}
+          </h2>
 
-        <fieldset className="mt-4 min-w-0">
-          <legend className="text-sm font-medium">
-            {t("simulation.page.modes.legend")}
-          </legend>
-          <div className="mt-1 flex w-full overflow-hidden rounded border border-zinc-300 dark:border-zinc-700">
-            {MODES.map((m) => (
-              <label key={m} className="relative min-w-0 flex-1">
-                <input
-                  type="radio"
-                  name={`${formId}-mode`}
-                  value={m}
-                  checked={mode === m}
-                  onChange={() => setMode(m)}
-                  className="peer sr-only"
-                />
-                <span className="flex min-h-10 cursor-pointer items-center justify-center px-2 text-center text-sm peer-checked:bg-zinc-900 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-2 peer-focus-visible:outline-blue-600 sm:min-h-0 sm:py-1.5 dark:peer-checked:bg-zinc-100 dark:peer-checked:text-zinc-900">
-                  {t(`simulation.page.modes.${m}.name`)}
-                </span>
-              </label>
-            ))}
-          </div>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            {t(`simulation.page.modes.${mode}.description`)}
-          </p>
-        </fieldset>
-
-        {mode === "research" ? (
-          <p
-            className="mt-2 text-xs text-zinc-500 dark:text-zinc-400"
-            data-testid="research-versions"
-          >
-            {t("simulation.page.versions", {
-              model: MODEL_VERSION,
-              registry: REGISTRY_VERSION,
-            })}
-          </p>
-        ) : null}
-
-        <div className="mt-4">
-          <label htmlFor={`${formId}-template`} className="text-sm font-medium">
-            {t("simulation.page.templates.label")}
-          </label>
-          <select
-            id={`${formId}-template`}
-            className={`${FIELD} mt-1`}
-            value={templateId ?? "custom"}
-            aria-describedby={`${formId}-template-hint`}
-            onChange={(e) => applyTemplate(e.target.value)}
-          >
-            {TEMPLATES.map((tpl) => (
-              <option key={tpl.id} value={tpl.id}>
-                {t(`simulation.page.templates.${tpl.id}.name`)}
-              </option>
-            ))}
-            {templateId === null ? (
-              <option value="custom">
-                {t("simulation.page.templates.custom")}
-              </option>
-            ) : null}
-          </select>
-          <p
-            id={`${formId}-template-hint`}
-            className="mt-1 text-sm text-zinc-600 dark:text-zinc-400"
-          >
-            {templateId === null
-              ? t("simulation.page.templates.hint")
-              : `${t(`simulation.page.templates.${templateId}.description`)} ${t("simulation.page.templates.hint")}`}
-          </p>
-        </div>
-
-        <div className="mt-6">
-          <ParameterSections
-            sections={SECTIONS}
-            parameters={PARAMETERS}
-            mode={mode}
-            values={values}
-            errorsById={errorsById}
-            onChange={change}
-            extras={{ demography: <AgeStructure values={values} /> }}
-          />
-        </div>
-
-        <div className="mt-4 grid gap-3 bg-background py-3 lg:sticky lg:bottom-0 lg:max-h-[50vh] lg:overflow-y-auto">
-          {errors.length > 0 ? (
-            <div
-              role="alert"
-              className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100"
-            >
-              <p className="font-medium">
-                {t("simulation.page.errors.summary")}
-              </p>
-              <ul className="mt-1 list-disc pl-5">
-                {errors.map((error, index) => {
-                  const def = getParameter(error.ids[0]);
-                  return (
-                    <li key={index}>
-                      {def && error.code !== "conflict"
-                        ? `${t(paramNameKey(def.id))}: `
-                        : null}
-                      {message(error)}
-                    </li>
-                  );
-                })}
-              </ul>
+          <fieldset className="mt-4 min-w-0">
+            <legend className="text-sm font-medium">
+              {t("simulation.page.modes.legend")}
+            </legend>
+            <div className="mt-1 flex w-full overflow-hidden rounded border border-zinc-300 dark:border-zinc-700">
+              {MODES.map((m) => (
+                <label key={m} className="relative min-w-0 flex-1">
+                  <input
+                    type="radio"
+                    name={`${formId}-mode`}
+                    value={m}
+                    checked={mode === m}
+                    onChange={() => setMode(m)}
+                    className="peer sr-only"
+                  />
+                  <span className="flex min-h-10 cursor-pointer items-center justify-center px-2 text-center text-sm peer-checked:bg-zinc-900 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-2 peer-focus-visible:outline-blue-600 sm:min-h-0 sm:py-1.5 dark:peer-checked:bg-zinc-100 dark:peer-checked:text-zinc-900">
+                    {t(`simulation.page.modes.${m}.name`)}
+                  </span>
+                </label>
+              ))}
             </div>
-          ) : null}
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={run}
-              className={`${BUTTON} bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900`}
-            >
-              {t("simulation.page.actions.run")}
-            </button>
-            <button
-              type="button"
-              onClick={reset}
-              className={`${BUTTON} border border-zinc-300 text-zinc-900 dark:border-zinc-700 dark:text-zinc-50`}
-            >
-              {t("simulation.page.actions.reset")}
-            </button>
-          </div>
-        </div>
-        {loggedIn ? (
-          <ScenariosPanel
-            values={values}
-            initialScenarios={scenarios}
-            initialName={sharedScenario?.name ?? ""}
-            validate={() => validate() !== null}
-            showErrors={showErrors}
-            onStored={applyStored}
-          />
-        ) : (
-          <div className="mt-6">{loginPrompt}</div>
-        )}
-      </div>
+            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+              {t(`simulation.page.modes.${mode}.description`)}
+            </p>
+          </fieldset>
 
-      <section className="min-w-0" aria-labelledby={`${formId}-results`}>
-        <h2 id={`${formId}-results`} className="text-xl font-semibold">
-          {t("simulation.page.resultsHeading")}
-        </h2>
-        {loggedIn && last ? (
-          <div
-            role="group"
-            aria-label={t("simulation.page.scenarios.exportHeading")}
-            className="mt-3 flex flex-wrap gap-3"
-          >
-            <button
-              type="button"
-              onClick={() => exportRun("json")}
-              className={`${BUTTON} border border-zinc-300 text-zinc-900 dark:border-zinc-700 dark:text-zinc-50`}
+          {mode === "research" ? (
+            <p
+              className="mt-2 text-xs text-zinc-500 dark:text-zinc-400"
+              data-testid="research-versions"
             >
-              {t("simulation.page.scenarios.exportJson")}
-            </button>
-            <button
-              type="button"
-              onClick={() => exportRun("csv")}
-              className={`${BUTTON} border border-zinc-300 text-zinc-900 dark:border-zinc-700 dark:text-zinc-50`}
+              {t("simulation.page.versions", {
+                model: MODEL_VERSION,
+                registry: REGISTRY_VERSION,
+              })}
+            </p>
+          ) : null}
+
+          <div className="mt-4">
+            <label
+              htmlFor={`${formId}-template`}
+              className="text-sm font-medium"
             >
-              {t("simulation.page.scenarios.exportCsv")}
-            </button>
+              {t("simulation.page.templates.label")}
+            </label>
+            <select
+              id={`${formId}-template`}
+              className={`${FIELD} mt-1`}
+              value={templateId ?? "custom"}
+              aria-describedby={`${formId}-template-hint`}
+              onChange={(e) => applyTemplate(e.target.value)}
+            >
+              {TEMPLATES.map((tpl) => (
+                <option key={tpl.id} value={tpl.id}>
+                  {t(`simulation.page.templates.${tpl.id}.name`)}
+                </option>
+              ))}
+              {templateId === null ? (
+                <option value="custom">
+                  {t("simulation.page.templates.custom")}
+                </option>
+              ) : null}
+            </select>
+            <p
+              id={`${formId}-template-hint`}
+              className="mt-1 text-sm text-zinc-600 dark:text-zinc-400"
+            >
+              {templateId === null
+                ? t("simulation.page.templates.hint")
+                : `${t(`simulation.page.templates.${templateId}.description`)} ${t("simulation.page.templates.hint")}`}
+            </p>
           </div>
-        ) : null}
-        <div role="status" className="mt-3 grid gap-3 empty:hidden">
-          {sharedScenario ? (
-            <p
-              className="rounded border border-zinc-300 p-3 text-sm dark:border-zinc-700"
-              data-testid="shared-notice"
-            >
-              {t("simulation.page.scenarios.openedFromLink", {
-                name: sharedScenario.name,
-              })}
-            </p>
-          ) : null}
-          {otherModel ? (
-            <p
-              className="rounded border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
-              data-testid="model-mismatch-notice"
-            >
-              {t("simulation.page.scenarios.versionMismatch", {
-                stored: last.result.modelVersion,
-                current: MODEL_VERSION,
-              })}
-            </p>
-          ) : null}
-          {stale ? (
-            <p
-              className="rounded border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
-              data-testid="stale-notice"
-            >
-              {t("simulation.page.stale")}
-            </p>
-          ) : null}
-        </div>
-        <div className="mt-4">
-          {last ? (
-            <ResultsPanel result={last.result} research={mode === "research"} />
+
+          <div className="mt-6">
+            <ParameterSections
+              sections={SECTIONS}
+              parameters={PARAMETERS}
+              mode={mode}
+              values={values}
+              errorsById={errorsById}
+              onChange={change}
+              extras={{ demography: <AgeStructure values={values} /> }}
+            />
+          </div>
+
+          <div className="mt-4 grid gap-3 bg-background py-3 lg:sticky lg:bottom-0 lg:max-h-[50vh] lg:overflow-y-auto">
+            {errors.length > 0 ? (
+              <div
+                role="alert"
+                className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100"
+              >
+                <p className="font-medium">
+                  {t("simulation.page.errors.summary")}
+                </p>
+                <ul className="mt-1 list-disc pl-5">
+                  {errors.map((error, index) => {
+                    const def = getParameter(error.ids[0]);
+                    return (
+                      <li key={index}>
+                        {def && error.code !== "conflict"
+                          ? `${t(paramNameKey(def.id))}: `
+                          : null}
+                        {message(error)}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={run}
+                className={`${BUTTON} bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900`}
+              >
+                {t("simulation.page.actions.run")}
+              </button>
+              <button
+                type="button"
+                onClick={reset}
+                className={`${BUTTON} border border-zinc-300 text-zinc-900 dark:border-zinc-700 dark:text-zinc-50`}
+              >
+                {t("simulation.page.actions.reset")}
+              </button>
+            </div>
+          </div>
+          {loggedIn ? (
+            <ScenariosPanel
+              values={values}
+              initialScenarios={scenarios}
+              initialName={sharedScenario?.name ?? ""}
+              validate={() => validate() !== null}
+              showErrors={showErrors}
+              onStored={applyStored}
+              current={last}
+              onCompare={setComparison}
+            />
           ) : (
-            <p className="text-zinc-600 dark:text-zinc-400" data-testid="empty">
-              {t("simulation.page.empty")}
-            </p>
+            <div className="mt-6">{loginPrompt}</div>
           )}
         </div>
-      </section>
-    </div>
+
+        <section className="min-w-0" aria-labelledby={`${formId}-results`}>
+          <h2
+            id={`${formId}-results`}
+            ref={resultsHeading}
+            tabIndex={-1}
+            className="text-xl font-semibold outline-none"
+          >
+            {t("simulation.page.resultsHeading")}
+          </h2>
+          {loggedIn && last ? (
+            <div
+              role="group"
+              aria-label={t("simulation.page.scenarios.exportHeading")}
+              className="mt-3 flex flex-wrap gap-3"
+            >
+              <button
+                type="button"
+                onClick={() => exportRun("json")}
+                className={`${BUTTON} border border-zinc-300 text-zinc-900 dark:border-zinc-700 dark:text-zinc-50`}
+              >
+                {t("simulation.page.scenarios.exportJson")}
+              </button>
+              <button
+                type="button"
+                onClick={() => exportRun("csv")}
+                className={`${BUTTON} border border-zinc-300 text-zinc-900 dark:border-zinc-700 dark:text-zinc-50`}
+              >
+                {t("simulation.page.scenarios.exportCsv")}
+              </button>
+            </div>
+          ) : null}
+          <div role="status" className="mt-3 grid gap-3 empty:hidden">
+            {sharedScenario ? (
+              <p
+                className="rounded border border-zinc-300 p-3 text-sm dark:border-zinc-700"
+                data-testid="shared-notice"
+              >
+                {t("simulation.page.scenarios.openedFromLink", {
+                  name: sharedScenario.name,
+                })}
+              </p>
+            ) : null}
+            {otherModel ? (
+              <p
+                className="rounded border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+                data-testid="model-mismatch-notice"
+              >
+                {t("simulation.page.scenarios.versionMismatch", {
+                  stored: last.result.modelVersion,
+                  current: MODEL_VERSION,
+                })}
+              </p>
+            ) : null}
+            {stale ? (
+              <p
+                className="rounded border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+                data-testid="stale-notice"
+              >
+                {t("simulation.page.stale")}
+              </p>
+            ) : null}
+          </div>
+          <div className="mt-4">
+            {last ? (
+              <ResultsPanel
+                result={last.result}
+                research={mode === "research"}
+              />
+            ) : (
+              <p
+                className="text-zinc-600 dark:text-zinc-400"
+                data-testid="empty"
+              >
+                {t("simulation.page.empty")}
+              </p>
+            )}
+          </div>
+        </section>
+      </div>
+      {comparison ? (
+        <ComparisonView items={comparison} onClose={closeComparison} />
+      ) : null}
+    </>
   );
 }

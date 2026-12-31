@@ -690,6 +690,41 @@
         "value": "Value",
         "resultHeading": "Stored result",
         "openInSimulator": "Open in simulator"
+      },
+      "compare": {
+        "select": "Compare",
+        "includeCurrent": "Include the current result",
+        "currentLabel": "Current result",
+        "button": "Compare selected",
+        "hint": "Select {min} to {max} items. The first scenario you select is the baseline; the current result, if included, comes last.",
+        "limit": "You can compare at most {max} items.",
+        "errors": {
+          "not_found": "A selected scenario no longer exists. No comparison was made.",
+          "failed": "Could not load the selected scenarios. No comparison was made.",
+          "invalid": "These items cannot be compared."
+        },
+        "heading": "Scenario comparison",
+        "close": "Close comparison",
+        "tableLabel": "Scenario comparison table, scrollable",
+        "rowHeader": "Parameter or result",
+        "baseline": "Baseline",
+        "parametersGroup": "Parameters",
+        "resultsGroup": "Results",
+        "onlyDiffering": "Show only parameters that differ",
+        "differs": "Differs",
+        "noDifferences": "No parameters differ between these scenarios.",
+        "deltaLabel": "Difference to baseline",
+        "noChange": "no change",
+        "notCalculable": "not calculable",
+        "lifeCycleRow": "Life cycle",
+        "axisNote": "All life-cycle bars use one age axis up to {max} years, the longest life expectancy among the compared items.",
+        "versionsDiffer": "These items were calculated with different model versions, so the results may not be strictly comparable. Nothing was recalculated.",
+        "versionsRow": "Versions",
+        "versions": "Model {model}, registry {registry}, dataset {dataset}",
+        "values": {
+          "fte": "{value} FTE",
+          "points": "{value} percentage points"
+        }
       }
     }
   }
