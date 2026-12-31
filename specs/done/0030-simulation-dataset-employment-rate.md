@@ -1,6 +1,6 @@
 # 0030 — Simulation dataset: ILOSTAT employment-to-population ratio
 
-**Status:** Active
+**Status:** Done (merged in #32)
 **Depends on:** 0029
 
 ## Context / why
