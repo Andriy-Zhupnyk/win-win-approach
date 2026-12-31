@@ -1,6 +1,6 @@
 # 0023 — Simulation engine and parameter registry (v0.1)
 
-**Status:** Active
+**Status:** Done (merged in #25)
 **Depends on:** 0004
 
 ## Context / why
