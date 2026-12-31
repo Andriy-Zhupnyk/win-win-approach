@@ -1,6 +1,6 @@
 # 0029 — Simulation datasets: layer and ILOSTAT employment by sector
 
-**Status:** Active
+**Status:** Done (merged in #31)
 **Depends on:** 0023, 0025
 
 ## Context / why
