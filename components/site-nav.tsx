@@ -40,6 +40,9 @@ export async function SiteNav() {
         <Link href="/discussion" className={TAP}>
           {t("discussion")}
         </Link>
+        <Link href="/simulation" className={TAP}>
+          {t("simulation")}
+        </Link>
         {user ? (
           <>
             <span className="min-w-0 text-zinc-500 [overflow-wrap:anywhere] dark:text-zinc-400">

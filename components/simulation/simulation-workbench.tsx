@@ -1,0 +1,297 @@
+"use client";
+
+import { useFormatter, useTranslations } from "next-intl";
+import { useId, useState } from "react";
+import { AgeStructure } from "@/components/simulation/age-structure";
+import {
+  MODES,
+  modeShowing,
+  type SimulationMode,
+} from "@/components/simulation/modes";
+import { ParameterSections } from "@/components/simulation/parameter-sections";
+import { ResultsPanel } from "@/components/simulation/results-panel";
+import { runSimulation, type SimulationResult } from "@/lib/simulation/engine";
+import {
+  PARAMETERS,
+  SECTIONS,
+  defaultInput,
+  getParameter,
+  paramNameKey,
+  type SimulationInput,
+} from "@/lib/simulation/registry";
+import {
+  TEMPLATES,
+  matchTemplate,
+  templateInput,
+} from "@/lib/simulation/templates";
+import type { ValidationError } from "@/lib/simulation/types";
+import { resolveInput } from "@/lib/simulation/validation";
+import { MODEL_VERSION, REGISTRY_VERSION } from "@/lib/simulation/version";
+
+// The whole Simulation page state (spec 0024), in the browser: current values,
+// the last result together with the exact input it was computed from, and the
+// validation errors of the last failed run. Nothing is persisted. The engine
+// functions are pure, so they run right here; the template id never reaches
+// them.
+
+type LastRun = { input: SimulationInput; result: SimulationResult };
+
+const BUTTON =
+  "inline-flex min-h-10 items-center justify-center rounded px-4 py-2 text-sm font-medium sm:min-h-0";
+const FIELD =
+  "min-h-10 w-full rounded border border-zinc-300 bg-white px-2 py-1 text-zinc-900 sm:min-h-0 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50";
+
+export function SimulationWorkbench() {
+  const t = useTranslations();
+  const format = useFormatter();
+  const formId = useId();
+
+  const [values, setValues] = useState<Record<string, number>>(() => ({
+    ...defaultInput(),
+  }));
+  const [mode, setMode] = useState<SimulationMode>("basic");
+  const [errors, setErrors] = useState<ValidationError[]>([]);
+  const [last, setLast] = useState<LastRun | null>(null);
+
+  const num = (n: number) => format.number(n, { maximumFractionDigits: 2 });
+
+  const message = (error: ValidationError): string => {
+    const id = error.ids[0];
+    const def = getParameter(id);
+    switch (error.code) {
+      case "conflict":
+        return t(`simulation.page.errors.conflicts.${error.rule}`);
+      case "unknown_parameter":
+        return t("simulation.page.errors.unknown_parameter", { id });
+      case "below_min":
+        return t("simulation.page.errors.below_min", {
+          min: def ? num(def.min) : "",
+        });
+      case "above_max":
+        return t("simulation.page.errors.above_max", {
+          max: def ? num(def.max) : "",
+        });
+      case "off_step":
+        return t("simulation.page.errors.off_step", {
+          min: def ? num(def.min) : "",
+          step: def ? num(def.step) : "",
+        });
+      default:
+        return t("simulation.page.errors.not_a_number");
+    }
+  };
+
+  const errorsById: Record<string, string[]> = {};
+  for (const error of errors) {
+    for (const id of error.ids) {
+      (errorsById[id] ??= []).push(message(error));
+    }
+  }
+
+  function change(id: string, value: number) {
+    setValues((current) => ({ ...current, [id]: value }));
+    // An edited control no longer has the error it was reported with.
+    setErrors((current) => current.filter((e) => !e.ids.includes(id)));
+  }
+
+  function run() {
+    const resolved = resolveInput(values);
+    if (!resolved.ok) {
+      setErrors(resolved.errors);
+      // Never leave an error on a control the current mode hides.
+      const levels = resolved.errors
+        .flatMap((e) => e.ids)
+        .flatMap((id) => {
+          const def = getParameter(id);
+          return def ? [def.level] : [];
+        });
+      setMode((current) => {
+        const needed = modeShowing(levels);
+        return MODES.indexOf(needed) > MODES.indexOf(current)
+          ? needed
+          : current;
+      });
+      return;
+    }
+    setErrors([]);
+    setLast({ input: resolved.input, result: runSimulation(resolved.input) });
+  }
+
+  function reset() {
+    setValues({ ...defaultInput() });
+    setErrors([]);
+  }
+
+  function applyTemplate(id: string) {
+    const template = TEMPLATES.find((tpl) => tpl.id === id);
+    if (!template) return;
+    setValues({ ...templateInput(template) });
+    setErrors([]);
+  }
+
+  const stale =
+    last !== null &&
+    !PARAMETERS.every((p) =>
+      Object.is(values[p.id], last.input[p.id as keyof SimulationInput]),
+    );
+  const templateId = matchTemplate(values);
+
+  return (
+    <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start">
+      <div className="min-w-0">
+        <h2 className="text-xl font-semibold">
+          {t("simulation.page.settingsHeading")}
+        </h2>
+
+        <fieldset className="mt-4 min-w-0">
+          <legend className="text-sm font-medium">
+            {t("simulation.page.modes.legend")}
+          </legend>
+          <div className="mt-1 flex w-full overflow-hidden rounded border border-zinc-300 dark:border-zinc-700">
+            {MODES.map((m) => (
+              <label key={m} className="relative min-w-0 flex-1">
+                <input
+                  type="radio"
+                  name={`${formId}-mode`}
+                  value={m}
+                  checked={mode === m}
+                  onChange={() => setMode(m)}
+                  className="peer sr-only"
+                />
+                <span className="flex min-h-10 cursor-pointer items-center justify-center px-2 text-center text-sm peer-checked:bg-zinc-900 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-2 peer-focus-visible:outline-blue-600 sm:min-h-0 sm:py-1.5 dark:peer-checked:bg-zinc-100 dark:peer-checked:text-zinc-900">
+                  {t(`simulation.page.modes.${m}.name`)}
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+            {t(`simulation.page.modes.${mode}.description`)}
+          </p>
+        </fieldset>
+
+        {mode === "research" ? (
+          <p
+            className="mt-2 text-xs text-zinc-500 dark:text-zinc-400"
+            data-testid="research-versions"
+          >
+            {t("simulation.page.versions", {
+              model: MODEL_VERSION,
+              registry: REGISTRY_VERSION,
+            })}
+          </p>
+        ) : null}
+
+        <div className="mt-4">
+          <label htmlFor={`${formId}-template`} className="text-sm font-medium">
+            {t("simulation.page.templates.label")}
+          </label>
+          <select
+            id={`${formId}-template`}
+            className={`${FIELD} mt-1`}
+            value={templateId ?? "custom"}
+            aria-describedby={`${formId}-template-hint`}
+            onChange={(e) => applyTemplate(e.target.value)}
+          >
+            {TEMPLATES.map((tpl) => (
+              <option key={tpl.id} value={tpl.id}>
+                {t(`simulation.page.templates.${tpl.id}.name`)}
+              </option>
+            ))}
+            {templateId === null ? (
+              <option value="custom">
+                {t("simulation.page.templates.custom")}
+              </option>
+            ) : null}
+          </select>
+          <p
+            id={`${formId}-template-hint`}
+            className="mt-1 text-sm text-zinc-600 dark:text-zinc-400"
+          >
+            {templateId === null
+              ? t("simulation.page.templates.hint")
+              : `${t(`simulation.page.templates.${templateId}.description`)} ${t("simulation.page.templates.hint")}`}
+          </p>
+        </div>
+
+        <div className="mt-6">
+          <ParameterSections
+            sections={SECTIONS}
+            parameters={PARAMETERS}
+            mode={mode}
+            values={values}
+            errorsById={errorsById}
+            onChange={change}
+            extras={{ demography: <AgeStructure values={values} /> }}
+          />
+        </div>
+
+        <div className="mt-4 grid gap-3 bg-background py-3 lg:sticky lg:bottom-0 lg:max-h-[50vh] lg:overflow-y-auto">
+          {errors.length > 0 ? (
+            <div
+              role="alert"
+              className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100"
+            >
+              <p className="font-medium">
+                {t("simulation.page.errors.summary")}
+              </p>
+              <ul className="mt-1 list-disc pl-5">
+                {errors.map((error, index) => {
+                  const def = getParameter(error.ids[0]);
+                  return (
+                    <li key={index}>
+                      {def && error.code !== "conflict"
+                        ? `${t(paramNameKey(def.id))}: `
+                        : null}
+                      {message(error)}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={run}
+              className={`${BUTTON} bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900`}
+            >
+              {t("simulation.page.actions.run")}
+            </button>
+            <button
+              type="button"
+              onClick={reset}
+              className={`${BUTTON} border border-zinc-300 text-zinc-900 dark:border-zinc-700 dark:text-zinc-50`}
+            >
+              {t("simulation.page.actions.reset")}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <section className="min-w-0" aria-labelledby={`${formId}-results`}>
+        <h2 id={`${formId}-results`} className="text-xl font-semibold">
+          {t("simulation.page.resultsHeading")}
+        </h2>
+        <div role="status" className="mt-3 empty:hidden">
+          {stale ? (
+            <p
+              className="rounded border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+              data-testid="stale-notice"
+            >
+              {t("simulation.page.stale")}
+            </p>
+          ) : null}
+        </div>
+        <div className="mt-4">
+          {last ? (
+            <ResultsPanel result={last.result} research={mode === "research"} />
+          ) : (
+            <p className="text-zinc-600 dark:text-zinc-400" data-testid="empty">
+              {t("simulation.page.empty")}
+            </p>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -10,7 +10,8 @@
     "account": "Account",
     "admin": "Admin",
     "logout": "Log out",
-    "proposals": "Proposals"
+    "proposals": "Proposals",
+    "simulation": "Simulation"
   },
   "localeSwitcher": {
     "label": "Language"
@@ -501,6 +502,131 @@
       "no_demography_model": "This version has no detailed demographic model.",
       "no_transition_model": "This version has no model of the transition.",
       "no_sensitivity_analysis": "This version has no sensitivity analysis."
+    },
+    "page": {
+      "title": "Simulation",
+      "heading": "Simulation",
+      "intro": "Change the scenario parameters and run the model to see how long society has to work to meet its needs. All values are scenario assumptions, not statistics of any real country. Nothing is saved: reloading the page resets the values.",
+      "settingsHeading": "Settings",
+      "resultsHeading": "Results",
+      "versions": "Model version {model}, registry version {registry}",
+      "modes": {
+        "legend": "Level of detail",
+        "basic": {
+          "name": "Basic",
+          "description": "The main parameters."
+        },
+        "advanced": {
+          "name": "Advanced",
+          "description": "Adds the secondary parameters."
+        },
+        "research": {
+          "name": "Research",
+          "description": "Adds technical details: parameter ids, source types, calibration, affected modules and model versions."
+        }
+      },
+      "templates": {
+        "label": "Template",
+        "custom": "Custom",
+        "hint": "Choosing a template replaces the values. The displayed result stays until you run the simulation again.",
+        "default_country": {
+          "name": "Conditional country",
+          "description": "The default values of the parameter registry."
+        },
+        "reference_example": {
+          "name": "Reference example",
+          "description": "The worked example from the project task description (section 5.3)."
+        }
+      },
+      "actions": {
+        "run": "Run simulation",
+        "reset": "Reset settings"
+      },
+      "stale": "Settings have changed. Run the simulation again to update the results.",
+      "empty": "Press \"Run simulation\" to see the result for the current settings.",
+      "sections": {
+        "planned": "Planned",
+        "noParams": "No parameters at this level of detail.",
+        "expand": "Show",
+        "collapse": "Hide"
+      },
+      "control": {
+        "assumption": "Scenario assumption",
+        "range": "Allowed range: {min} to {max} {unit}",
+        "slider": "{name}, slider"
+      },
+      "research": {
+        "id": "Id",
+        "sourceType": "Source type",
+        "calibration": "Calibration",
+        "affects": "Affects",
+        "informationalOnly": "none (informational only)",
+        "sourceTypes": {
+          "assumption": "Assumption",
+          "official": "Official statistics",
+          "user": "User-provided"
+        },
+        "calibrationStatuses": {
+          "uncalibrated": "Uncalibrated",
+          "calibrated": "Calibrated"
+        },
+        "modules": {
+          "workforce_balance": "Workforce balance"
+        }
+      },
+      "age": {
+        "heading": "Age structure",
+        "note": "Informational: in this version the age structure does not change the result.",
+        "children": "Children",
+        "workingAge": "Working age",
+        "elderly": "65 and over",
+        "summary": "Age structure: {children} children, {workingAge} working age, {elderly} aged 65 and over.",
+        "invalid": "The age structure cannot be shown until the population and the shares are valid.",
+        "item": "{count} people"
+      },
+      "errors": {
+        "summary": "The simulation was not run. Fix these values first:",
+        "not_a_number": "Enter a number.",
+        "below_min": "Must be at least {min}.",
+        "above_max": "Must be at most {max}.",
+        "off_step": "Must be {min} plus a whole number of steps of {step}.",
+        "unknown_parameter": "Unknown parameter: {id}.",
+        "conflicts": {
+          "population_shares_exceed_100": "The shares of children and people aged 65 and over together cannot exceed 100%.",
+          "working_start_age_not_below_life_expectancy": "The working start age must be below life expectancy.",
+          "upper_working_age_not_above_start_age": "The upper working age must be above the working start age."
+        }
+      },
+      "values": {
+        "years": "{value} years",
+        "people": "{value} people"
+      },
+      "result": {
+        "rating": "Rating",
+        "endAge": "End age of the working period",
+        "freeShare": "Free share of life",
+        "workforceHeading": "Required workforce",
+        "fte": "Full-time equivalents (FTE)",
+        "fteNote": "Work counted as full-time jobs.",
+        "headcount": "People required (head-count)",
+        "headcountNote": "FTE divided by availability. This is a number of people, not FTE.",
+        "headcountUnavailable": "Not available: nobody is available to work.",
+        "cohort": "Annual cohort",
+        "cohortNote": "People who reach working age each year (population divided by life expectancy).",
+        "lifeCycleHeading": "Life cycle",
+        "childhood": "Childhood",
+        "ageAxis": "Age, years",
+        "endMarker": "Work ends at {age}",
+        "lifeCycleSummary": "Life cycle: childhood from age 0 to {start}, working period from {start} to {end}, work-free period from {end} to {life}.",
+        "populationHeading": "Population by age group",
+        "infeasibleHeading": "This scenario is infeasible",
+        "infeasibleIntro": "With these values the necessary work cannot be completed. No work-free period, end age, life cycle or free share is shown.",
+        "warningsHeading": "Warnings",
+        "unavailableHeading": "Not available in this version",
+        "unavailableNote": "These results are not calculated yet, so no numbers are shown.",
+        "assumptionsHeading": "Assumptions",
+        "limitationsHeading": "Limitations"
+      }
     }
   }
 }

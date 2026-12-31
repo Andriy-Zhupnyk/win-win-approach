@@ -4,8 +4,8 @@ The Simulation page is a research tool for the "GS" concept: under what
 conditions can the period of necessary work be shortened while human needs are
 met. This folder documents the calculation core built in
 spec 0023 (`specs/`). It has
-no UI and no database; the page (0024), saving (0025) and comparison (0026)
-come in later specs.
+no UI and no database; the page (0024, see "User interface"), saving (0025)
+and comparison (0026) come in later specs.
 
 **This model does not prove that GS is realizable.** All values are scenario
 assumptions, not statistics of any real country. A short period only says that
@@ -185,6 +185,46 @@ the fixture changing.
    the matching entry from `unavailable` and from the limitations.
 4. Add translation keys, tests under `tests/simulation/`, a regression case,
    bump `MODEL_VERSION` and `REGISTRY_VERSION`, and document the formulas here.
+
+## User interface
+
+The public page is `app/[locale]/simulation/page.tsx` (spec 0024): no login,
+no database, no server action. `components/simulation/simulation-workbench.tsx`
+holds the state and calls `resolveInput` and `runSimulation` in the browser
+(both are pure). Nothing is persisted: reloading the page resets everything.
+Saving, loading, sharing, export and comparison come in later specs.
+
+How the page is built from the registry:
+
+- Sections come from `SECTIONS` in registry order. `active` ones list their
+  parameters; `planned` ones show a "Planned" badge and their description, with
+  no controls and no numbers.
+- Every parameter is rendered by one generic `ParameterControl` (`slider` =
+  range input plus number input kept in sync; `number` = number input, with a
+  log slider when `scale: "log"`). The slider/value mapping is the pure helper
+  `lib/simulation/scale.ts`. Other control kinds throw until a parameter needs
+  them.
+- Modes (Basic / Advanced / Research) filter by `level`. A parameter hidden by
+  the mode keeps its value and is still used by the run. Research mode also
+  shows the id, source type, calibration status and affected modules.
+- Templates (`lib/simulation/templates.ts`) are plain editable value sets. They
+  only fill the form; the template id never reaches the engine. When the values
+  match no template the select shows "Custom".
+- The result is never cleared by editing. When the values differ from the
+  input the shown result was computed from, a "run again" notice is shown.
+  "Reset settings" restores the defaults and keeps the shown result.
+
+How a new parameter shows up: add it to the registry and add its
+`simulation.params.*` messages in both locales (the steps in "How to add a
+parameter"). It appears in its section, in the right mode, with its range,
+unit, validation errors and research details, with no UI code change.
+
+Intentionally not shown yet: sector, resource, demography, transition and
+monetary views, the dynamics-over-decades chart, sensitivity analysis,
+recommendations, and the other scenario templates from the task (they need
+parameters that do not exist). Unavailable results are listed with a reason and
+no numbers. In Research mode the full assumptions list is expanded, but it
+only exists after the first run because it is part of the engine result.
 
 ## One combined effect
 
