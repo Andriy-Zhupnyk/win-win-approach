@@ -1,0 +1,402 @@
+{
+  "id": "ilostat-employment-to-population",
+  "version": "2026-12-31",
+  "dataFile": "2026-12-31.json",
+  "title": "Employment-to-population ratio by sex and age, total sexes, aged 15 and over",
+  "source": {
+    "name": "ILOSTAT",
+    "publisher": "International Labour Organization (ILO)"
+  },
+  "sourceUrl": "https://rplumber.ilo.org/data/indicator?id=EMP_DWAP_SEX_AGE_RT_A&sex=SEX_T&classif1=AGE_YTHADULT_YGE15&timefrom=2021&timeto=2026&format=.csv",
+  "sourcePage": "https://ilostat.ilo.org/data/",
+  "indicator": "EMP_DWAP_SEX_AGE_RT_A",
+  "sex": "SEX_T",
+  "ageBand": "AGE_YTHADULT_YGE15",
+  "ageBandLabel": "Total, persons aged 15 and over (working-age population)",
+  "retrievedOn": "2026-12-31",
+  "unit": "percent (0-100) of the population aged 15 and over; persons employed, not full-time equivalents",
+  "referenceWindow": {
+    "from": 2021,
+    "to": 2026
+  },
+  "selectionRule": "Per country, the latest reference year inside the window for which ILOSTAT reports a value; when several sources report the same latest year, the alphabetically first source id is used.",
+  "license": {
+    "name": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "termsUrl": "https://www.ilo.org/rights-and-permissions",
+    "termsNote": "The ILO states that databases and datasets published on or after 3 May 2023, with their referential metadata, are covered by CC BY 4.0 and may be reproduced, distributed and adapted for any purpose with credit to the ILO (https://www.ilo.org/rights-and-permissions, checked on the retrieval date). Same basis as the ilostat-employment-by-sector dataset. The licence does not cover microdata, which this dataset does not contain."
+  },
+  "attribution": "Source: ILOSTAT, International Labour Organization (ILO), indicator EMP_DWAP_SEX_AGE_RT_A (Employment-to-population ratio by sex and age, %), https://ilostat.ilo.org/data/, licensed under CC BY 4.0. Retrieved 2026-12-31 and processed by Win-Win Approach. Not endorsed by the ILO.",
+  "checksum": "sha256:d8a3324993a49f59b2309508c1d780f35d3b119dfd6f5a7bb3527a3ca13f42de",
+  "countryCount": 162,
+  "excludedCountries": [
+    {
+      "code": "ABW",
+      "name": "Aruba",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "AIA",
+      "name": "Anguilla",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "AND",
+      "name": "Andorra",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "ANT",
+      "name": "Netherlands Antilles",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "ASM",
+      "name": "American Samoa",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "BDI",
+      "name": "Burundi",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "BHR",
+      "name": "Bahrain",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "BMU",
+      "name": "Bermuda",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "CAF",
+      "name": "Central African Republic",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "CHA",
+      "name": "Channel Islands",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "CHN",
+      "name": "China",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "COD",
+      "name": "Congo, Democratic Republic of the",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "COG",
+      "name": "Congo",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "CPV",
+      "name": "Cape Verde",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "CUB",
+      "name": "Cuba",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "CUW",
+      "name": "Curaçao",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "CYM",
+      "name": "Cayman Islands",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "DMA",
+      "name": "Dominica",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "DZA",
+      "name": "Algeria",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "ERI",
+      "name": "Eritrea",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "ESH",
+      "name": "Western Sahara",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "FLK",
+      "name": "Falkland Islands, Malvinas",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "FRO",
+      "name": "Faroe Islands",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "FSM",
+      "name": "Micronesia, Federated States of",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "GGY",
+      "name": "Guernsey",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "GIB",
+      "name": "Gibraltar",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "GIN",
+      "name": "Guinea",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "GLP",
+      "name": "Guadeloupe",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "GRL",
+      "name": "Greenland",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "GUF",
+      "name": "French Guiana",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "GUM",
+      "name": "Guam",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "HTI",
+      "name": "Haiti",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "IMN",
+      "name": "Isle of Man",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "JEY",
+      "name": "Jersey",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "KNA",
+      "name": "Saint Kitts and Nevis",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "KOS",
+      "name": "Kosovo",
+      "reason": "not_iso_3166_alpha3"
+    },
+    {
+      "code": "KWT",
+      "name": "Kuwait",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "LBN",
+      "name": "Lebanon",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "LBR",
+      "name": "Liberia",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "LBY",
+      "name": "Libya",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "LIE",
+      "name": "Liechtenstein",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "MAC",
+      "name": "Macau, China",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "MCO",
+      "name": "Monaco",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "MMR",
+      "name": "Myanmar",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "MNP",
+      "name": "Northern Mariana Islands",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "MSR",
+      "name": "Montserrat",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "MTQ",
+      "name": "Martinique",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "NFK",
+      "name": "Norfolk Island",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "NIC",
+      "name": "Nicaragua",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "OMN",
+      "name": "Oman",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "PRI",
+      "name": "Puerto Rico",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "PRK",
+      "name": "Korea, Democratic People's Republic of",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "PYF",
+      "name": "French Polynesia",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "REU",
+      "name": "Réunion",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "SHN",
+      "name": "Saint Helena",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "SLB",
+      "name": "Solomon Islands",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "SLE",
+      "name": "Sierra Leone",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "SMR",
+      "name": "San Marino",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "SPM",
+      "name": "Saint Pierre and Miquelon",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "SSD",
+      "name": "South Sudan",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "STP",
+      "name": "Sao Tome and Principe",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "SYR",
+      "name": "Syrian Arab Republic",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "TCA",
+      "name": "Turks and Caicos Islands",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "TJK",
+      "name": "Tajikistan",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "TKM",
+      "name": "Turkmenistan",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "TWN",
+      "name": "Taiwan, China",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "UZB",
+      "name": "Uzbekistan",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "VCT",
+      "name": "Saint Vincent and the Grenadines",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "VEN",
+      "name": "Venezuela, Bolivarian Republic of",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "VGB",
+      "name": "British Virgin Islands",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "VIR",
+      "name": "United States Virgin Islands",
+      "reason": "no_value_in_window"
+    },
+    {
+      "code": "YEM",
+      "name": "Yemen",
+      "reason": "no_value_in_window"
+    }
+  ],
+  "limitations": [
+    "The ratio is persons employed as a percent of the population aged 15 and over, not full-time equivalents (FTE) and not hours worked.",
+    "Reference years differ by country (the latest year with a value in the window) and can differ from the reference year of the employment-by-sector dataset for the same country.",
+    "Sources differ by country (labor force surveys, censuses, administrative records); ILOSTAT's source id is kept per country.",
+    "The ratio is a national average over all sectors; it says nothing about any single sector.",
+    "Observations ILOSTAT flags (for example B, break in series) are kept as reported and the flag is stored per country.",
+    "Aggregates (regions, income groups) are excluded; ILO's code KOS (Kosovo) is excluded because it is not an ISO 3166-1 alpha-3 code."
+  ]
+}
