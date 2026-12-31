@@ -1,6 +1,6 @@
 # 0026 — Scenario comparison
 
-**Status:** Active
+**Status:** Done (merged in #28)
 **Depends on:** 0024, 0025
 
 ## Context / why
