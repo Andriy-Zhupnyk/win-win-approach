@@ -4,3 +4,6 @@
 // regression case in tests/simulation/fixtures/.
 export const MODEL_VERSION = "0.1.0";
 export const REGISTRY_VERSION = "1";
+// Version of the external datasets a result was calculated with. v0.1 uses no
+// datasets; a stored scenario records this value so it can be reproduced.
+export const DATASET_VERSION = "none";
