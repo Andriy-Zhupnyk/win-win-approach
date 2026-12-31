@@ -17,6 +17,17 @@ const NAMES = {
   },
 } as const;
 
+// The page carries the whole model (datasets included) to the browser, so
+// hydration takes a moment: wait for the scripts to settle before interacting,
+// or an early fill/select is lost when React takes over.
+async function open(page: Page, url: string) {
+  await page.goto(url);
+  await page.waitForLoadState("networkidle");
+}
+
+const sourceOptions = (code: "en" | "uk") =>
+  (code === "en" ? en : uk).simulation.params.labor_fte_source.options;
+
 const spin = (page: Page, name: string) =>
   page.getByRole("spinbutton", { name, exact: true });
 
@@ -44,6 +55,11 @@ for (const c of CASES) {
       ).toBeVisible();
       await expect(page.getByTestId("empty")).toBeVisible();
 
+      // The v0.1 numbers (9.7 / 44.3) belong to the manual workforce source;
+      // the default since model 0.2 is the reference country (spec 0031).
+      await page
+        .getByText(sourceOptions(c.code).manual, { exact: true })
+        .click();
       await page.getByRole("button", { name: p.actions.run }).click();
       await expect(page.getByTestId("necessary-work")).toHaveText(
         c.years(`9${c.dec}7`),
@@ -62,7 +78,7 @@ for (const c of CASES) {
     test("keeps the old result on edit with a stale notice; reset keeps the result", async ({
       page,
     }) => {
-      await page.goto(`/${c.code}/simulation`);
+      await open(page, `/${c.code}/simulation`);
       await page.getByRole("button", { name: p.actions.run }).click();
       const before = await page.getByTestId("necessary-work").textContent();
 
@@ -84,7 +100,7 @@ for (const c of CASES) {
     test("shows translated errors and does not run on invalid values", async ({
       page,
     }) => {
-      await page.goto(`/${c.code}/simulation`);
+      await open(page, `/${c.code}/simulation`);
       await spin(page, names.availability).fill("150");
       await page.getByRole("button", { name: p.actions.run }).click();
       await expect(
@@ -100,7 +116,7 @@ for (const c of CASES) {
     test("runs the reference template and shows 9.7 and 44.3 years", async ({
       page,
     }) => {
-      await page.goto(`/${c.code}/simulation`);
+      await open(page, `/${c.code}/simulation`);
       await page
         .getByRole("combobox", { name: p.templates.label })
         .selectOption("reference_example");
@@ -122,7 +138,7 @@ for (const c of CASES) {
     test("explains an infeasible scenario without free period, end age or life cycle", async ({
       page,
     }) => {
-      await page.goto(`/${c.code}/simulation`);
+      await open(page, `/${c.code}/simulation`);
       await spin(page, names.availability).fill("0");
       await page.getByRole("button", { name: p.actions.run }).click();
       await expect(page.getByTestId("infeasible")).toContainText(
@@ -136,7 +152,7 @@ for (const c of CASES) {
     test("switches mode and expands a planned section without controls", async ({
       page,
     }) => {
-      await page.goto(`/${c.code}/simulation`);
+      await open(page, `/${c.code}/simulation`);
       const childrenShare =
         c.messages.simulation.params.demography_children_share.name;
       await expect(spin(page, childrenShare)).toHaveCount(0);
@@ -162,7 +178,7 @@ for (const c of CASES) {
     });
 
     test("runs with the keyboard only", async ({ page }) => {
-      await page.goto(`/${c.code}/simulation`);
+      await open(page, `/${c.code}/simulation`);
       await spin(page, names.availability).focus();
       await page.keyboard.press("Control+a");
       await page.keyboard.type("90");
@@ -191,7 +207,7 @@ test.describe("layout", () => {
     }) => {
       await page.setViewportSize({ width, height });
       for (const code of ["en", "uk"]) {
-        await page.goto(`/${code}/simulation`);
+        await open(page, `/${code}/simulation`);
         const fits = () =>
           page.evaluate(
             () =>
@@ -215,7 +231,7 @@ test.describe("layout", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
-    await page.goto("/en/simulation");
+    await open(page, "/en/simulation");
     await page
       .getByRole("button", { name: en.simulation.page.actions.run })
       .click();
@@ -235,7 +251,7 @@ test.describe("layout", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 740 });
-    await page.goto("/en/simulation");
+    await open(page, "/en/simulation");
     const run = page.getByRole("button", {
       name: en.simulation.page.actions.run,
     });

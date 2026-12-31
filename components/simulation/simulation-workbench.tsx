@@ -20,12 +20,18 @@ import type {
 } from "@/lib/simulation-scenarios";
 import type { CompareItem } from "@/lib/simulation/compare";
 import { runSimulation, type SimulationResult } from "@/lib/simulation/engine";
+import {
+  datasetVersionOf,
+  outdatedDatasets,
+} from "@/lib/simulation/dataset-version";
 import { exportFileName, toCsv, toJson } from "@/lib/simulation/export";
 import {
   PARAMETERS,
   SECTIONS,
   defaultInput,
   getParameter,
+  isChoice,
+  isParameterActive,
   paramNameKey,
   type SimulationInput,
 } from "@/lib/simulation/registry";
@@ -34,13 +40,9 @@ import {
   matchTemplate,
   templateInput,
 } from "@/lib/simulation/templates";
-import type { ValidationError } from "@/lib/simulation/types";
+import type { InputValue, ValidationError } from "@/lib/simulation/types";
 import { resolveInput } from "@/lib/simulation/validation";
-import {
-  DATASET_VERSION,
-  MODEL_VERSION,
-  REGISTRY_VERSION,
-} from "@/lib/simulation/version";
+import { MODEL_VERSION, REGISTRY_VERSION } from "@/lib/simulation/version";
 
 // The whole Simulation page state (spec 0024), in the browser: current values,
 // the last result together with the exact input it was computed from, and the
@@ -86,7 +88,7 @@ export function SimulationWorkbench({
   const format = useFormatter();
   const formId = useId();
 
-  const [values, setValues] = useState<Record<string, number>>(() => ({
+  const [values, setValues] = useState<Record<string, InputValue>>(() => ({
     ...defaultInput(),
     ...sharedScenario?.input,
   }));
@@ -114,7 +116,9 @@ export function SimulationWorkbench({
 
   const message = (error: ValidationError): string => {
     const id = error.ids[0];
-    const def = getParameter(id);
+    const found = getParameter(id);
+    // Only numeric parameters have a range and a step to report.
+    const def = found && !isChoice(found) ? found : undefined;
     switch (error.code) {
       case "conflict":
         return t(`simulation.page.errors.conflicts.${error.rule}`);
@@ -133,6 +137,8 @@ export function SimulationWorkbench({
           min: def ? num(def.min) : "",
           step: def ? num(def.step) : "",
         });
+      case "invalid_option":
+        return t("simulation.page.errors.invalid_option");
       default:
         return t("simulation.page.errors.not_a_number");
     }
@@ -145,7 +151,7 @@ export function SimulationWorkbench({
     }
   }
 
-  function change(id: string, value: number) {
+  function change(id: string, value: InputValue) {
     setValues((current) => ({ ...current, [id]: value }));
     // An edited control no longer has the error it was reported with.
     setErrors((current) => current.filter((e) => !e.ids.includes(id)));
@@ -180,10 +186,11 @@ export function SimulationWorkbench({
   function run() {
     const input = validate();
     if (!input) return;
+    const result = runSimulation(input);
     setLast({
       input,
-      result: runSimulation(input),
-      datasetVersion: DATASET_VERSION,
+      result,
+      datasetVersion: datasetVersionOf(result.datasets),
     });
   }
 
@@ -236,14 +243,19 @@ export function SimulationWorkbench({
     setErrors([]);
   }
 
+  // A parameter that does not apply under the current values cannot make the
+  // shown result stale.
   const stale =
     last !== null &&
-    !PARAMETERS.every((p) =>
+    !PARAMETERS.filter((p) => isParameterActive(p, values)).every((p) =>
       Object.is(values[p.id], last.input[p.id as keyof SimulationInput]),
     );
   const templateId = matchTemplate(values);
   const otherModel =
     last !== null && last.result.modelVersion !== MODEL_VERSION;
+  // A stored result that used an older dataset version (spec 0031).
+  const otherDatasets =
+    last === null ? null : outdatedDatasets(last.result.datasets);
 
   return (
     <>
@@ -453,15 +465,24 @@ export function SimulationWorkbench({
                 })}
               </p>
             ) : null}
-            {otherModel ? (
+            {last && (otherModel || otherDatasets) ? (
               <p
                 className="rounded border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
                 data-testid="model-mismatch-notice"
               >
-                {t("simulation.page.scenarios.versionMismatch", {
-                  stored: last.result.modelVersion,
-                  current: MODEL_VERSION,
-                })}
+                {otherModel
+                  ? t("simulation.page.scenarios.versionMismatch", {
+                      stored: last.result.modelVersion,
+                      current: MODEL_VERSION,
+                    })
+                  : null}
+                {otherModel && otherDatasets ? " " : null}
+                {otherDatasets
+                  ? t(
+                      "simulation.page.scenarios.datasetMismatch",
+                      otherDatasets,
+                    )
+                  : null}
               </p>
             ) : null}
             {stale ? (

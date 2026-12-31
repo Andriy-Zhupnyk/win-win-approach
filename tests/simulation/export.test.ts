@@ -8,20 +8,26 @@ import {
   toJson,
   type ExportRun,
 } from "@/lib/simulation/export";
+import { datasetVersionOf } from "@/lib/simulation/dataset-version";
+import { SECTOR_IDS } from "@/lib/simulation/datasets/sectors";
 import { PARAMETERS, defaultInput } from "@/lib/simulation/registry";
-import {
-  DATASET_VERSION,
-  MODEL_VERSION,
-  REGISTRY_VERSION,
-} from "@/lib/simulation/version";
+import { MODEL_VERSION, REGISTRY_VERSION } from "@/lib/simulation/version";
 
-function runFor(name: string | null): ExportRun {
-  const input = defaultInput();
+const AUTO_DATASETS =
+  "ilostat-employment-by-sector@2026-12-31+ilostat-employment-to-population@2026-12-31";
+
+// `auto` mode (the registry default) unless a manual run is asked for.
+function runFor(name: string | null, manual = false): ExportRun {
+  const input = {
+    ...defaultInput(),
+    ...(manual ? { "labor.fte_source": "manual" } : {}),
+  };
+  const result = runSimulation(input);
   return {
     name,
     input,
-    result: runSimulation(input),
-    datasetVersion: DATASET_VERSION,
+    result,
+    datasetVersion: datasetVersionOf(result.datasets),
   };
 }
 
@@ -40,10 +46,30 @@ describe("toJson", () => {
     expect(parsed.name).toBe("My scenario");
     expect(parsed.modelVersion).toBe(MODEL_VERSION);
     expect(parsed.registryVersion).toBe(REGISTRY_VERSION);
-    expect(parsed.datasetVersion).toBe("none");
+    expect(parsed.datasetVersion).toBe(AUTO_DATASETS);
     expect(Object.keys(parsed.input)).toEqual(PARAMETERS.map((p) => p.id));
     expect(parsed.input).toEqual(run.input);
     expect(parsed.result).toEqual(JSON.parse(JSON.stringify(run.result)));
+  });
+
+  it("carries string values, the new parameters and the sector rows", () => {
+    const parsed = JSON.parse(toJson(runFor("Auto")));
+    expect(parsed.input["labor.fte_source"]).toBe("auto");
+    expect(parsed.input["economy.reference_country"]).toBe("UKR");
+    expect(parsed.input["needs.relative_to_reference"]).toBe(1);
+    expect(parsed.input["production.productivity_relative_to_reference"]).toBe(
+      1,
+    );
+    expect(parsed.result.workforce.bySector).toHaveLength(13);
+    expect(parsed.result.reference.country).toBe("UKR");
+    expect(parsed.result.datasets).toHaveLength(2);
+  });
+
+  it("writes none for a manual run", () => {
+    const parsed = JSON.parse(toJson(runFor("Manual", true)));
+    expect(parsed.datasetVersion).toBe("none");
+    expect(parsed.input["labor.fte_source"]).toBe("manual");
+    expect(parsed.result.workforce.bySector).toBeNull();
   });
 
   it("uses a null name when no scenario is loaded", () => {
@@ -71,7 +97,7 @@ describe("toCsv", () => {
     expect(byId.get("scenario_name")).toBe("Plan A");
     expect(byId.get("model_version")).toBe(MODEL_VERSION);
     expect(byId.get("registry_version")).toBe(REGISTRY_VERSION);
-    expect(byId.get("dataset_version")).toBe("none");
+    expect(byId.get("dataset_version")).toBe(AUTO_DATASETS);
     for (const p of PARAMETERS) {
       expect(byId.get(p.id)).toBe(String(p.default));
     }
@@ -86,6 +112,34 @@ describe("toCsv", () => {
     expect(byId.get("required_fte")).toBe(
       String(run.result.workforce.requiredFte),
     );
+  });
+
+  it("writes the string values and, in auto mode, a row per sector", () => {
+    const table = rows(toCsv(runFor("Plan A")));
+    const byId = new Map(table.slice(1).map(([, id, value]) => [id, value]));
+    expect(byId.get("labor.fte_source")).toBe("auto");
+    expect(byId.get("economy.reference_country")).toBe("UKR");
+    expect(byId.get("reference_country")).toBe("UKR");
+    for (const id of SECTOR_IDS) {
+      expect(byId.has(`sector_fte.${id}`), id).toBe(true);
+      expect(byId.has(`sector_shortage_fte.${id}`), id).toBe(true);
+    }
+    // A sector without reference data is empty, never 0.
+    expect(byId.get("sector_fte.ecology")).toBe("");
+    expect(Number(byId.get("sector_fte.industry"))).toBeGreaterThan(0);
+    expect(byId.has("shortage_fte")).toBe(true);
+  });
+
+  it("has no sector rows for a manual run", () => {
+    const table = rows(toCsv(runFor("Plan A", true)));
+    const ids = table.slice(1).map(([, id]) => id);
+    expect(ids.some((id) => id.startsWith("sector_fte"))).toBe(false);
+    expect(ids).not.toContain("reference_country");
+    expect(
+      new Map(table.slice(1).map(([, id, v]) => [id, v])).get(
+        "dataset_version",
+      ),
+    ).toBe("none");
   });
 
   it("writes an empty cell for a result that does not exist", () => {

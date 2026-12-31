@@ -23,7 +23,7 @@ import { requireRole, ROLES, UnauthorizedError } from "@/lib/rbac";
 import { runSimulation } from "@/lib/simulation/engine";
 import type { ValidationError } from "@/lib/simulation/types";
 import { resolveInput } from "@/lib/simulation/validation";
-import { DATASET_VERSION } from "@/lib/simulation/version";
+import { datasetVersionOf } from "@/lib/simulation/dataset-version";
 import en from "@/messages/en.json";
 import uk from "@/messages/uk.json";
 
@@ -108,11 +108,13 @@ function prepare(payload: {
   if (!resolved.ok) {
     return { ok: false, error: "invalid_input", validation: resolved.errors };
   }
+  const result = runSimulation(resolved.input);
   return {
     name,
     input: resolved.input,
-    result: runSimulation(resolved.input),
-    datasetVersion: DATASET_VERSION,
+    result,
+    // Derived from the datasets the result used, never supplied by the client.
+    datasetVersion: datasetVersionOf(result.datasets),
     computedAt: new Date(),
   };
 }

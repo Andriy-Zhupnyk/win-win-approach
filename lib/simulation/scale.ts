@@ -10,9 +10,12 @@
 // Values coming back from a position are snapped to `step` (counted from
 // `min`) and clamped to [min, max]. Typed values are NOT clamped here: the
 // number input keeps them and validation reports them.
-import type { ParameterDef } from "./types";
+import type { NumericParameterDef } from "./types";
 
-export type ScaleSpec = Pick<ParameterDef, "scale" | "min" | "max" | "step">;
+export type ScaleSpec = Pick<
+  NumericParameterDef,
+  "scale" | "min" | "max" | "step"
+>;
 
 /** Resolution of a log slider: positions are multiples of 1 / SLIDER_STEPS. */
 export const SLIDER_STEPS = 1000;

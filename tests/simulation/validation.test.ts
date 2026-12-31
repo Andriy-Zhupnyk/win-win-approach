@@ -1,7 +1,10 @@
 // Spec 0023 — resolveInput: defaults, every error code, cross-field conflicts.
 import { describe, expect, it } from "vitest";
-import { PARAMETERS, defaultInput } from "@/lib/simulation/registry";
+import { PARAMETERS, defaultInput, isChoice } from "@/lib/simulation/registry";
 import { resolveInput } from "@/lib/simulation/validation";
+
+// The manual percentage is only validated while the source is `manual`.
+const MANUAL = { "labor.fte_source": "manual" };
 
 function errorsFor(partial: Record<string, unknown>) {
   const result = resolveInput(partial);
@@ -70,11 +73,13 @@ describe("resolveInput", () => {
     expect(errorsFor({ "demography.life_expectancy": 70.5 })).toEqual([
       { code: "off_step", ids: ["demography.life_expectancy"] },
     ]);
-    expect(errorsFor({ "labor.required_fte_share": 10.05 })[0].code).toBe(
-      "off_step",
-    );
+    expect(
+      errorsFor({ ...MANUAL, "labor.required_fte_share": 10.05 })[0].code,
+    ).toBe("off_step");
     // 0.1 steps from a 0.1 minimum: 0.3 is (0.3 - 0.1) / 0.1 = 2.0000000000000004.
-    expect(errorsFor({ "labor.required_fte_share": 0.3 })).toEqual([]);
+    expect(errorsFor({ ...MANUAL, "labor.required_fte_share": 0.3 })).toEqual(
+      [],
+    );
     expect(errorsFor({ "labor.vocational_education_years": 2.3 })).toEqual([]);
     expect(errorsFor({ "demography.population_total": 1234.5 })[0].code).toBe(
       "off_step",
@@ -83,11 +88,16 @@ describe("resolveInput", () => {
 
   it("accepts the range limits themselves", () => {
     for (const p of PARAMETERS) {
+      if (isChoice(p)) continue;
       expect(
-        errorsFor({ [p.id]: p.min }).filter((e) => e.code !== "conflict"),
+        errorsFor({ ...MANUAL, [p.id]: p.min }).filter(
+          (e) => e.code !== "conflict",
+        ),
       ).toEqual([]);
       expect(
-        errorsFor({ [p.id]: p.max }).filter((e) => e.code !== "conflict"),
+        errorsFor({ ...MANUAL, [p.id]: p.max }).filter(
+          (e) => e.code !== "conflict",
+        ),
       ).toEqual([]);
     }
   });
@@ -173,6 +183,107 @@ describe("resolveInput", () => {
       { code: "not_a_number", ids: ["demography.life_expectancy"] },
       { code: "above_max", ids: ["labor.availability"] },
       { code: "unknown_parameter", ids: ["mystery"] },
+    ]);
+  });
+});
+
+describe("choice parameters (spec 0031)", () => {
+  it("accepts the option ids and keeps them as strings", () => {
+    for (const source of ["auto", "manual"]) {
+      const result = resolveInput({ "labor.fte_source": source });
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(result.input["labor.fte_source"]).toBe(source);
+    }
+    const country = resolveInput({ "economy.reference_country": "DEU" });
+    expect(country.ok).toBe(true);
+  });
+
+  it("rejects an unknown option", () => {
+    expect(errorsFor({ "labor.fte_source": "semi" })).toEqual([
+      { code: "invalid_option", ids: ["labor.fte_source"] },
+    ]);
+    expect(errorsFor({ "economy.reference_country": "ATL" })).toEqual([
+      { code: "invalid_option", ids: ["economy.reference_country"] },
+    ]);
+    // Option ids are exact: no case folding, no trimming.
+    expect(errorsFor({ "economy.reference_country": "ukr" })).toHaveLength(1);
+    expect(errorsFor({ "labor.fte_source": " auto" })).toHaveLength(1);
+  });
+
+  it("rejects a value of the wrong type for a choice", () => {
+    for (const bad of [1, 0, true, null, ["auto"], { id: "auto" }]) {
+      expect(errorsFor({ "labor.fte_source": bad })).toEqual([
+        { code: "invalid_option", ids: ["labor.fte_source"] },
+      ]);
+    }
+  });
+
+  it("keeps rejecting a string for a numeric parameter", () => {
+    expect(errorsFor({ "demography.life_expectancy": "70" })).toEqual([
+      { code: "not_a_number", ids: ["demography.life_expectancy"] },
+    ]);
+  });
+
+  it("validates the new numeric ratios like any other number", () => {
+    expect(errorsFor({ "needs.relative_to_reference": 0.2 })).toEqual([
+      { code: "below_min", ids: ["needs.relative_to_reference"] },
+    ]);
+    expect(errorsFor({ "needs.relative_to_reference": 2.05 })).toEqual([
+      { code: "above_max", ids: ["needs.relative_to_reference"] },
+    ]);
+    expect(
+      errorsFor({ "production.productivity_relative_to_reference": 1.02 }),
+    ).toEqual([
+      {
+        code: "off_step",
+        ids: ["production.productivity_relative_to_reference"],
+      },
+    ]);
+    expect(
+      errorsFor({
+        "needs.relative_to_reference": 1.25,
+        "production.productivity_relative_to_reference": 10,
+      }),
+    ).toEqual([]);
+  });
+
+  it("ignores a hidden parameter: no error, its value falls back to the default", () => {
+    // In auto mode the manual percentage is hidden and unused.
+    const result = resolveInput({
+      "labor.fte_source": "auto",
+      "labor.required_fte_share": 1000,
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.input["labor.required_fte_share"]).toBe(10);
+    }
+    // In manual mode the same value is an error, and the country is hidden.
+    expect(
+      errorsFor({
+        "labor.fte_source": "manual",
+        "labor.required_fte_share": 1000,
+        "economy.reference_country": "nowhere",
+        "needs.relative_to_reference": 99,
+      }),
+    ).toEqual([{ code: "above_max", ids: ["labor.required_fte_share"] }]);
+  });
+
+  it("keeps a valid hidden value as given", () => {
+    const result = resolveInput({
+      "labor.fte_source": "auto",
+      "labor.required_fte_share": 25,
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.input["labor.required_fte_share"]).toBe(25);
+  });
+
+  it("still reports the controlling choice when it is invalid", () => {
+    const errors = errorsFor({
+      "labor.fte_source": "semi",
+      "labor.required_fte_share": 1000,
+    });
+    expect(errors).toEqual([
+      { code: "invalid_option", ids: ["labor.fte_source"] },
     ]);
   });
 });

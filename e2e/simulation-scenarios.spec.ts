@@ -11,6 +11,11 @@ import uk from "../messages/uk.json";
 const s = en.simulation.page.scenarios;
 const sharedText = en.simulation.page.shared;
 const password = "a-strong-enough-password";
+// Model v0.2 defaults to the automatic (reference country) workforce source.
+const MODEL = "0.2.0";
+const REGISTRY = "2";
+const DATASETS =
+  "ilostat-employment-by-sector@2026-12-31+ilostat-employment-to-population@2026-12-31";
 
 async function register(page: Page, code: "en" | "uk", label: string) {
   const messages = code === "en" ? en : uk;
@@ -79,7 +84,7 @@ test("member saves, reloads, loads, updates, duplicates, deletes and exports", a
   await expect(status(page)).toHaveText(s.loaded);
   await expect(life(page)).toHaveValue("80");
   await expect(nameField(page)).toHaveValue(name);
-  await expect(page.getByTestId("versions")).toContainText("0.1.0");
+  await expect(page.getByTestId("versions")).toContainText(MODEL);
   await expect(page.getByTestId("stale-notice")).toHaveCount(0);
 
   // Update with a new value.
@@ -117,16 +122,16 @@ test("member saves, reloads, loads, updates, duplicates, deletes and exports", a
   const parsed = JSON.parse(fs.readFileSync((await jsonFile.path())!, "utf8"));
   expect(parsed.name).toBe(name);
   expect(parsed.input["demography.life_expectancy"]).toBe(85);
-  expect(parsed.modelVersion).toBe("0.1.0");
-  expect(parsed.registryVersion).toBe("1");
-  expect(parsed.datasetVersion).toBe("none");
-  expect(parsed.result.modelVersion).toBe("0.1.0");
+  expect(parsed.modelVersion).toBe(MODEL);
+  expect(parsed.registryVersion).toBe(REGISTRY);
+  expect(parsed.datasetVersion).toBe(DATASETS);
+  expect(parsed.result.modelVersion).toBe(MODEL);
 
   const csvDownload = page.waitForEvent("download");
   await page.getByRole("button", { name: s.exportCsv }).click();
   const csv = fs.readFileSync((await (await csvDownload).path())!, "utf8");
   expect(csv).toContain("input,demography.life_expectancy,85");
-  expect(csv).toContain("meta,dataset_version,none");
+  expect(csv).toContain(`meta,dataset_version,${DATASETS}`);
 });
 
 test("sharing: a logged-out visitor opens the read-only page and the simulator, unsharing 404s the link", async ({
@@ -156,9 +161,11 @@ test("sharing: a logged-out visitor opens the read-only page and the simulator, 
     guest.getByRole("heading", { level: 1, name, exact: true }),
   ).toBeVisible();
   await expect(guest.getByText(displayName)).toBeVisible();
-  await expect(guest.getByTestId("shared-modelVersion")).toHaveText("0.1.0");
-  await expect(guest.getByTestId("shared-registryVersion")).toHaveText("1");
-  await expect(guest.getByTestId("shared-datasetVersion")).toHaveText("none");
+  await expect(guest.getByTestId("shared-modelVersion")).toHaveText(MODEL);
+  await expect(guest.getByTestId("shared-registryVersion")).toHaveText(
+    REGISTRY,
+  );
+  await expect(guest.getByTestId("shared-datasetVersion")).toHaveText(DATASETS);
   await expect(
     guest.getByTestId("shared-inputs").getByRole("row", {
       name: /Life expectancy\s+82 years/,

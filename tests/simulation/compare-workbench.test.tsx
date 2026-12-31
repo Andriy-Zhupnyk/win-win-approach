@@ -21,8 +21,9 @@ import type {
   ScenarioSummary,
   StoredScenario,
 } from "@/lib/simulation-scenarios";
+import { datasetVersionOf } from "@/lib/simulation/dataset-version";
 import { runSimulation } from "@/lib/simulation/engine";
-import { defaultInput } from "@/lib/simulation/registry";
+import { PARAMETERS, defaultInput } from "@/lib/simulation/registry";
 import { renderWithIntl } from "../helpers/intl";
 
 const summary = (id: string, name: string): ScenarioSummary => ({
@@ -36,7 +37,7 @@ const summary = (id: string, name: string): ScenarioSummary => ({
 function stored(
   id: string,
   name: string,
-  over: Record<string, number> = {},
+  over: Record<string, number | string> = {},
   versions: Partial<StoredScenario> = {},
 ): StoredScenario {
   const input = { ...defaultInput(), ...over };
@@ -47,7 +48,7 @@ function stored(
     result,
     modelVersion: result.modelVersion,
     registryVersion: result.registryVersion,
-    datasetVersion: "none",
+    datasetVersion: datasetVersionOf(result.datasets),
     computedAt: "2026-12-30T10:00:00.000Z",
     ...versions,
   };
@@ -219,10 +220,79 @@ describe("the comparison view", () => {
 
     fireEvent.click(toggle);
     const all = within(view).getAllByTestId("compare-param");
-    expect(all).toHaveLength(10);
+    expect(all).toHaveLength(PARAMETERS.length);
     expect(
       all.filter((row) => row.textContent?.includes("Differs")),
     ).toHaveLength(1);
+  });
+
+  it("compares the new choice parameters and the sector rows (auto vs auto)", async () => {
+    const germany = stored("s6", "Plan G", {
+      "economy.reference_country": "DEU",
+    });
+    actions.loadScenario.mockImplementation(async ({ id }: { id: string }) =>
+      id === "s6"
+        ? { ok: true, scenario: germany }
+        : { ok: true, scenario: DATA[id] },
+    );
+    renderWithIntl(
+      <SimulationWorkbench
+        loggedIn
+        scenarios={[...LIST, summary("s6", "Plan G")]}
+      />,
+    );
+    const view = await open("Plan A", "Plan G");
+    const rows = within(view).getAllByTestId("compare-param");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent("Reference country");
+    expect(rows[0]).toHaveTextContent("Ukraine");
+    expect(rows[0]).toHaveTextContent("Germany");
+    const sectors = within(view).getAllByTestId("compare-sector");
+    expect(sectors).toHaveLength(13);
+    const industry = sectors.find((r) => r.dataset.sector === "industry")!;
+    expect(industry).toHaveTextContent("Industry");
+    expect(industry).toHaveTextContent(/FTE/);
+    expect(industry).toHaveTextContent("Difference to baseline");
+    const ecology = sectors.find((r) => r.dataset.sector === "ecology")!;
+    expect(ecology).toHaveTextContent("No reference data");
+  });
+
+  it("compares an auto scenario with a manual one: unused values are marked, sectors say manual", async () => {
+    const manual = stored("s6", "Plan M", { "labor.fte_source": "manual" });
+    actions.loadScenario.mockImplementation(async ({ id }: { id: string }) =>
+      id === "s6"
+        ? { ok: true, scenario: manual }
+        : { ok: true, scenario: DATA[id] },
+    );
+    renderWithIntl(
+      <SimulationWorkbench
+        loggedIn
+        scenarios={[...LIST, summary("s6", "Plan M")]}
+      />,
+    );
+    const view = await open("Plan A", "Plan M");
+    fireEvent.click(
+      within(view).getByRole("checkbox", {
+        name: "Show only parameters that differ",
+      }),
+    );
+    const share = within(view)
+      .getAllByTestId("compare-param")
+      .find((r) => r.textContent?.includes("Required workforce"))!;
+    expect(share).toHaveTextContent("(not used)");
+    const source = within(view)
+      .getAllByTestId("compare-param")
+      .find((r) => r.textContent?.includes("Workforce source"))!;
+    expect(source).toHaveTextContent("From reference country");
+    expect(source).toHaveTextContent("Manual percentage");
+    const industry = within(view)
+      .getAllByTestId("compare-sector")
+      .find((r) => r.dataset.sector === "industry")!;
+    expect(industry).toHaveTextContent("manual mode: no sector breakdown");
+    // Different dataset strings are a version difference.
+    expect(
+      within(view).getByTestId("compare-versions-notice"),
+    ).toBeInTheDocument();
   });
 
   it("tells when no parameter differs", async () => {

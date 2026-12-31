@@ -1,5 +1,6 @@
-// Spec 0024 — the client workbench: run, validation, stale notice, reset,
-// infeasible rendering, templates and modes.
+// Specs 0024, 0031 — the client workbench: run, validation, stale notice,
+// reset, infeasible rendering, templates, modes and the sector workforce.
+// The v0.1 cases switch the workforce source to "Manual percentage" first.
 import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { SimulationWorkbench } from "@/components/simulation/simulation-workbench";
@@ -15,6 +16,9 @@ const NAMES = {
   elderly: "Elderly share",
 } as const;
 
+const MANUAL = { ...defaultInput(), "labor.fte_source": "manual" };
+const manual = () =>
+  fireEvent.click(screen.getByRole("radio", { name: "Manual percentage" }));
 const input = (name: string) => screen.getByRole("spinbutton", { name });
 const setValue = (name: string, value: string) =>
   fireEvent.change(input(name), { target: { value } });
@@ -44,10 +48,11 @@ describe("SimulationWorkbench", () => {
     }
   });
 
-  it("shows exactly the numbers runSimulation returns for the defaults", () => {
+  it("shows exactly the numbers runSimulation returns in manual mode", () => {
     renderWithIntl(<SimulationWorkbench />);
+    manual();
     run();
-    const direct = runSimulation(defaultInput());
+    const direct = runSimulation(MANUAL);
     expect(text("necessary-work")).toBe(
       `${fmt.format(direct.periods.necessaryWork!)} years`,
     );
@@ -77,6 +82,7 @@ describe("SimulationWorkbench", () => {
 
   it("shows the life-cycle bar, warnings, the not-proof statement and unavailable results without numbers", () => {
     renderWithIntl(<SimulationWorkbench />);
+    manual();
     run();
     expect(
       within(screen.getByTestId("life-cycle")).getByRole("img"),
@@ -201,6 +207,7 @@ describe("SimulationWorkbench", () => {
 
   it("shows an explanation, and no free period, end age or life cycle, when infeasible", () => {
     renderWithIntl(<SimulationWorkbench />);
+    manual();
     setValue(NAMES.availability, "0");
     run();
     const box = screen.getByTestId("infeasible");
@@ -222,6 +229,7 @@ describe("SimulationWorkbench", () => {
 
   it("explains an infeasible scenario that exceeds the lifespan, never showing a capped 49", () => {
     renderWithIntl(<SimulationWorkbench />);
+    manual();
     setValue("Required workforce (FTE share)", "100");
     setValue(NAMES.life, "50");
     run();
@@ -295,7 +303,7 @@ describe("SimulationWorkbench", () => {
         screen.getByText("demography.life_expectancy"),
       ).toBeInTheDocument();
       expect(screen.getByTestId("research-versions")).toHaveTextContent(
-        /Model version 0\.1\.0/,
+        /Model version 0\.2\.0, registry version 2/,
       );
       run();
       expect(
@@ -316,6 +324,7 @@ describe("SimulationWorkbench", () => {
 
   it("formats numbers and text for the Ukrainian locale", () => {
     renderWithIntl(<SimulationWorkbench />, "uk");
+    fireEvent.click(screen.getByRole("radio", { name: "Вручну у відсотках" }));
     fireEvent.click(
       screen.getByRole("button", { name: "Запустити симуляцію" }),
     );
@@ -333,5 +342,183 @@ describe("SimulationWorkbench", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "Налаштування змінено. Запустіть симуляцію повторно.",
     );
+  });
+});
+
+describe("SimulationWorkbench sector workforce (spec 0031)", () => {
+  const source = (name: string) => screen.getByRole("radio", { name });
+
+  it("starts in auto mode with the country and factors, and no manual percentage", () => {
+    renderWithIntl(<SimulationWorkbench />);
+    expect(source("From reference country")).toBeChecked();
+    expect(
+      screen.getByRole("combobox", { name: "Reference country" }),
+    ).toHaveValue("UKR");
+    expect(
+      screen.getByRole("spinbutton", {
+        name: "Needs relative to the reference country",
+      }),
+    ).toHaveValue(1);
+    expect(
+      screen.queryByRole("spinbutton", {
+        name: "Required workforce (FTE share)",
+      }),
+    ).toBeNull();
+  });
+
+  it("shows the sector block, the reference line and the not-a-forecast statement", () => {
+    renderWithIntl(<SimulationWorkbench />);
+    run();
+    const block = screen.getByTestId("sector-workforce");
+    expect(within(block).getAllByTestId("sector-row")).toHaveLength(13);
+    expect(screen.getByTestId("sector-estimate-note")).toHaveTextContent(
+      /Reference-based estimate, not a forecast of needs/,
+    );
+    expect(screen.getByTestId("sector-reference")).toHaveTextContent(
+      "Reference: Ukraine. Employment by sector: 2021. Employment rate: 2021.",
+    );
+    expect(screen.getByTestId("sector-reference")).toHaveTextContent(
+      "ilostat-employment-by-sector 2026-12-31",
+    );
+    expect(screen.getByTestId("sector-attribution")).toHaveTextContent(
+      /Source: ILOSTAT.*CC BY 4\.0/,
+    );
+    expect(text("sector-total-fte")).toMatch(/FTE$/);
+    expect(text("sector-total-headcount")).toMatch(/people$/);
+    // FTE and head-count are separate values.
+    expect(text("sector-total-fte")).not.toBe(text("sector-total-headcount"));
+  });
+
+  it("shows ecology as 'No reference data', never 0, and the others with a gap", () => {
+    renderWithIntl(<SimulationWorkbench />);
+    run();
+    const rows = screen.getAllByTestId("sector-row");
+    const ecology = rows.find((r) => r.dataset.sector === "ecology")!;
+    expect(ecology).toHaveTextContent("Ecology");
+    expect(ecology).toHaveTextContent("No reference data");
+    expect(within(ecology).queryByTestId("sector-share")).toBeNull();
+    expect(within(ecology).queryByTestId("sector-gap")).toBeNull();
+    const industry = rows.find((r) => r.dataset.sector === "industry")!;
+    expect(within(industry).getByTestId("sector-fte")).toHaveTextContent(
+      /FTE$/,
+    );
+    expect(within(industry).getByTestId("sector-share")).toHaveTextContent(
+      /% of the total/,
+    );
+    expect(within(industry).getByTestId("sector-gap")).toHaveTextContent(
+      /Gap to the target period: .* FTE/,
+    );
+  });
+
+  it("shows the sector numbers exactly as the engine returns them", () => {
+    renderWithIntl(<SimulationWorkbench />);
+    run();
+    const direct = runSimulation(defaultInput());
+    const industry = direct.workforce.bySector!.find(
+      (r) => r.id === "industry",
+    )!;
+    const row = screen
+      .getAllByTestId("sector-row")
+      .find((r) => r.dataset.sector === "industry")!;
+    expect(within(row).getByTestId("sector-fte")).toHaveTextContent(
+      `${fmt0.format(industry.requiredFte!)} FTE`,
+    );
+    expect(text("necessary-work")).toBe(
+      `${fmt.format(direct.periods.necessaryWork!)} years`,
+    );
+  });
+
+  it("hides the country and factors in manual mode and gives the v0.1 numbers", () => {
+    renderWithIntl(<SimulationWorkbench />);
+    manual();
+    expect(
+      screen.queryByRole("combobox", { name: "Reference country" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("spinbutton", {
+        name: "Needs relative to the reference country",
+      }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("spinbutton", {
+        name: "Required workforce (FTE share)",
+      }),
+    ).toHaveValue(10);
+    // The hidden controls say why they are hidden.
+    expect(
+      document.querySelector(
+        '[data-parameter-inactive="economy.reference_country"]',
+      ),
+    ).toHaveTextContent(
+      /used only when “Workforce source” is “From reference country”/,
+    );
+    run();
+    expect(text("necessary-work")).toBe("9.7 years");
+    expect(screen.queryByTestId("sector-workforce")).toBeNull();
+    expect(screen.getByTestId("unavailable")).toHaveTextContent(
+      "Workforce by sector",
+    );
+  });
+
+  it("changes the result when the country or a factor changes", () => {
+    renderWithIntl(<SimulationWorkbench />);
+    run();
+    const ukraine = text("necessary-work");
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Reference country" }),
+      {
+        target: { value: "DEU" },
+      },
+    );
+    expect(screen.getByText(STALE)).toBeInTheDocument();
+    run();
+    const germany = text("necessary-work");
+    expect(germany).not.toBe(ukraine);
+    expect(screen.getByTestId("sector-reference")).toHaveTextContent(
+      "Reference: Germany.",
+    );
+    setValue("Needs relative to the reference country", "1.25");
+    run();
+    expect(text("necessary-work")).not.toBe(germany);
+  });
+
+  it("does not call a result stale when only an unused value changes", () => {
+    renderWithIntl(<SimulationWorkbench />);
+    run();
+    manual();
+    expect(screen.getByText(STALE)).toBeInTheDocument();
+    setValue("Required workforce (FTE share)", "20");
+    fireEvent.click(source("From reference country"));
+    expect(screen.queryByText(STALE)).toBeNull();
+  });
+
+  it("localizes the reference country in Ukrainian", () => {
+    renderWithIntl(<SimulationWorkbench />, "uk");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Запустити симуляцію" }),
+    );
+    expect(screen.getByTestId("sector-reference")).toHaveTextContent(
+      "Еталон: Україна.",
+    );
+    expect(screen.getByTestId("sector-estimate-note")).toHaveTextContent(
+      /не прогноз потреб/,
+    );
+    const ecology = screen
+      .getAllByTestId("sector-row")
+      .find((r) => r.dataset.sector === "ecology")!;
+    expect(ecology).toHaveTextContent("Немає еталонних даних");
+  });
+
+  it("keeps the infeasible behavior in auto mode", () => {
+    renderWithIntl(<SimulationWorkbench />);
+    setValue("Needs relative to the reference country", "2");
+    setValue("Productivity relative to the reference country", "0.5");
+    run();
+    expect(screen.getByTestId("infeasible")).toHaveTextContent(
+      /does not fit into the/,
+    );
+    expect(screen.queryByTestId("necessary-work")).toBeNull();
+    // The sector estimate is still shown as an estimate.
+    expect(screen.getByTestId("sector-workforce")).toBeInTheDocument();
   });
 });

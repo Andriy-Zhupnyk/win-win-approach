@@ -1,8 +1,10 @@
 // Shared types for the simulation core. Pure TypeScript: no React, no Prisma,
 // no framework imports (enforced by tests/simulation/engine.test.ts).
 
-export type ParamControl =
-  "slider" | "number" | "radio" | "select" | "checkbox" | "segmented";
+/** Numeric parameters use a slider or a number input; choices a segmented control or a select. */
+export type NumericControl = "slider" | "number";
+export type ChoiceControl = "segmented" | "select";
+export type ParamControl = NumericControl | ChoiceControl;
 export type ParamScale = "linear" | "log";
 export type ParamLevel = "basic" | "advanced" | "research";
 export type ParamSourceType = "assumption" | "official" | "user";
@@ -10,33 +12,66 @@ export type CalibrationStatus = "uncalibrated" | "calibrated";
 export type SectionStatus = "active" | "planned";
 
 /** Ids of calculation modules a parameter can feed. */
-export type ModuleId = "workforce_balance";
+export type ModuleId = "workforce_balance" | "sector_workforce";
+
+/** The value of one simulation input: a number, or an option id for a choice. */
+export type InputValue = number | string;
 
 /** Id of a unit; its label is `simulation.units.<unit>`. */
-export type UnitId = "people" | "years" | "percent" | "percent_of_population";
+export type UnitId =
+  "people" | "years" | "percent" | "percent_of_population" | "ratio";
 
-/**
- * One configurable parameter. No user-facing text: name, description and help
- * are translation keys derived from `id` (see `paramKeyBase` in registry.ts).
- */
-export type ParameterDef = {
+/** Shown and used only while the parameter `id` has the value `equals`. */
+export type ParameterDependency = { id: string; equals: InputValue };
+
+type ParameterBase = {
   /** Unique, dotted: `<section>.<name>`, e.g. `demography.life_expectancy`. */
   id: string;
   section: SectionId;
-  control: ParamControl;
-  scale: ParamScale;
-  unit: UnitId;
-  default: number;
-  min: number;
-  max: number;
-  step: number;
   level: ParamLevel;
   sourceType: ParamSourceType;
   calibrationStatus: CalibrationStatus;
   /** Modules that read this parameter. Empty = informational only. */
   affects: readonly ModuleId[];
   active: boolean;
+  /** When set, the parameter is hidden and ignored unless the condition holds. */
+  dependsOn?: ParameterDependency;
 };
+
+/**
+ * A numeric parameter. No user-facing text: name, description and help are
+ * translation keys derived from `id` (see `paramKeyBase` in registry.ts).
+ */
+export type NumericParameterDef = ParameterBase & {
+  control: NumericControl;
+  scale: ParamScale;
+  unit: UnitId;
+  default: number;
+  min: number;
+  max: number;
+  step: number;
+};
+
+/** One option of a choice; its value in the input is `id`. */
+export type ChoiceOption = {
+  id: string;
+  /** English label used when no localized one is available. */
+  fallbackLabel?: string;
+};
+
+/**
+ * A choice among options; the input value is the option id (a string).
+ * Option labels are the translation keys `<param key>.options.<id>`, except
+ * with `optionLabels: "country"` (ISO alpha-3 ids, names from the locale).
+ */
+export type ChoiceParameterDef = ParameterBase & {
+  control: ChoiceControl;
+  default: string;
+  options: readonly ChoiceOption[];
+  optionLabels: "keys" | "country";
+};
+
+export type ParameterDef = NumericParameterDef | ChoiceParameterDef;
 
 export type SectionId =
   | "demography"
@@ -56,6 +91,7 @@ export type SectionDef = { id: SectionId; status: SectionStatus };
 export type ValidationErrorCode =
   | "unknown_parameter"
   | "not_a_number"
+  | "invalid_option"
   | "below_min"
   | "above_max"
   | "off_step"
@@ -90,7 +126,13 @@ export type WarningCode =
   | "infeasible_exceeds_lifespan"
   | "infeasible_no_available_workforce"
   | "uncalibrated_assumptions"
-  | "simplified_model";
+  | "simplified_model"
+  | "reference_based_estimate"
+  | "persons_treated_as_fte"
+  | "ecology_omitted"
+  | "sectors_missing_in_reference"
+  | "unallocated_omitted"
+  | "reference_year_before_2022";
 
 export type SimulationWarning = {
   code: WarningCode;
@@ -115,6 +157,7 @@ export type UnavailableResult = {
     | "limiting_factors";
   reasonCode:
     | "no_sector_model"
+    | "no_minimum_model"
     | "no_resource_model"
     | "no_demography_model"
     | "no_transition_model"

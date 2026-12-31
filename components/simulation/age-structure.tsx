@@ -5,6 +5,7 @@ import {
   splitPopulation,
   type PopulationSplit,
 } from "@/lib/simulation/population";
+import type { InputValue } from "@/lib/simulation/types";
 
 // Age-structure diagram (spec 0024): a stacked bar of children / working age /
 // 65+ with percentages and head-counts. Informational only in v0.1.
@@ -68,11 +69,17 @@ export function PopulationSplitBar({ split }: { split: PopulationSplit }) {
   );
 }
 
-function isValidSplit(values: Record<string, number>): boolean {
+type Split = { total: number; children: number; elderly: number };
+
+/** The three inputs of the diagram, or null when any is not a valid number. */
+function splitInputs(values: Record<string, InputValue>): Split | null {
   const total = values["demography.population_total"];
   const children = values["demography.children_share"];
   const elderly = values["demography.elderly_share"];
-  return (
+  if (
+    typeof total === "number" &&
+    typeof children === "number" &&
+    typeof elderly === "number" &&
     Number.isInteger(total) &&
     total > 0 &&
     Number.isFinite(children) &&
@@ -80,12 +87,20 @@ function isValidSplit(values: Record<string, number>): boolean {
     children >= 0 &&
     elderly >= 0 &&
     children + elderly <= 100
-  );
+  ) {
+    return { total, children, elderly };
+  }
+  return null;
 }
 
 /** The diagram inside the Population section, from the current form values. */
-export function AgeStructure({ values }: { values: Record<string, number> }) {
+export function AgeStructure({
+  values,
+}: {
+  values: Record<string, InputValue>;
+}) {
   const t = useTranslations("simulation.page.age");
+  const split = splitInputs(values);
   return (
     <div className="mt-4 border-t border-zinc-100 pt-4 dark:border-zinc-800">
       <h4 className="font-medium text-zinc-900 dark:text-zinc-50">
@@ -94,13 +109,9 @@ export function AgeStructure({ values }: { values: Record<string, number> }) {
       <p className="mt-1 mb-2 text-sm text-zinc-600 dark:text-zinc-400">
         {t("note")}
       </p>
-      {isValidSplit(values) ? (
+      {split ? (
         <PopulationSplitBar
-          split={splitPopulation(
-            values["demography.population_total"],
-            values["demography.children_share"],
-            values["demography.elderly_share"],
-          )}
+          split={splitPopulation(split.total, split.children, split.elderly)}
         />
       ) : (
         <p className="text-sm text-zinc-500 dark:text-zinc-400">

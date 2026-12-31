@@ -92,7 +92,8 @@ test("a member compares two scenarios, adds the current result and hits the limi
   await expect(rows.first()).toContainText("Availability for work");
   await expect(rows.first()).toContainText(c.differs);
   await view.getByRole("checkbox", { name: c.onlyDiffering }).uncheck();
-  await expect(rows).toHaveCount(10);
+  // Every registry parameter, the unused ones marked "not used".
+  await expect(rows).toHaveCount(14);
 
   // A higher availability shortens the period: a negative, explicit sign.
   await expect(view.getByTestId("compare-delta-necessaryWork-1")).toHaveText(
@@ -109,8 +110,9 @@ test("a member compares two scenarios, adds the current result and hits the limi
   await expect(view.getByTestId("compare-versions-notice")).toHaveCount(0);
   await expect(view).not.toContainText(/best|winner/i);
 
-  // Add the current result (a third scenario, availability 50).
-  await availability(page).fill("50");
+  // Add the current result (a third scenario, availability 65: longer than
+  // the baseline but still feasible with the reference-country workforce).
+  await availability(page).fill("65");
   await page.getByRole("button", { name: "Run simulation" }).click();
   await page.getByLabel(c.includeCurrent).check();
   await compareButton(page).click();

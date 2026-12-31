@@ -35,11 +35,14 @@ import {
 } from "@/lib/simulation-scenarios";
 import { runSimulation } from "@/lib/simulation/engine";
 import { defaultInput } from "@/lib/simulation/registry";
-import {
-  DATASET_VERSION,
-  MODEL_VERSION,
-  REGISTRY_VERSION,
-} from "@/lib/simulation/version";
+import { datasetVersionOf } from "@/lib/simulation/dataset-version";
+import { MODEL_VERSION, REGISTRY_VERSION } from "@/lib/simulation/version";
+
+// The dataset version is derived from the datasets the result used (spec
+// 0031): the registry defaults run in `auto` mode, i.e. with ILOSTAT data.
+const DATASET_VERSION = datasetVersionOf(
+  runSimulation(defaultInput()).datasets,
+);
 
 const prisma = new PrismaClient();
 const runId = randomUUID().slice(0, 8);
@@ -628,5 +631,186 @@ describe("listMyScenarios", () => {
     await updateScenario({ id: first.id, name: "First", values: {} });
     const names = (await listMyScenarios(user.id)).map((s) => s.id);
     expect(names).toEqual([first.id, second.id]);
+  });
+});
+
+describe("string values and datasets (spec 0031)", () => {
+  it("stores the option ids as strings and the dataset versions of the result", async () => {
+    const user = await createUser("strings");
+    const values = {
+      ...defaultInput(),
+      "labor.fte_source": "auto",
+      "economy.reference_country": "DEU",
+      "needs.relative_to_reference": 1.25,
+    };
+    const scenario = await saveAs(user, "Germany", values);
+
+    expect(scenario.input["economy.reference_country"]).toBe("DEU");
+    expect(scenario.input["labor.fte_source"]).toBe("auto");
+    expect(scenario.result.reference?.country).toBe("DEU");
+    expect(scenario.datasetVersion).toBe(DATASET_VERSION);
+    expect(scenario.datasetVersion).toContain("ilostat-employment-by-sector@");
+    const row = await prisma.simulationScenario.findUniqueOrThrow({
+      where: { id: scenario.id },
+    });
+    expect(stored(row.input)).toEqual(values);
+    // Loading returns the very same values and result.
+    signInAs(user);
+    const loaded = await loadScenario({ id: scenario.id });
+    expect(loaded.ok && loaded.scenario.input).toEqual(values);
+    expect(loaded.ok && loaded.scenario.result).toEqual(scenario.result);
+  });
+
+  it("records none for a manual scenario", async () => {
+    const user = await createUser("manual-none");
+    const scenario = await saveAs(user, "Manual", {
+      "labor.fte_source": "manual",
+    });
+    expect(scenario.datasetVersion).toBe("none");
+    expect(scenario.result.datasets).toEqual([]);
+    expect(scenario.result.workforce.bySector).toBeNull();
+  });
+
+  it("rejects an unknown option and a wrong type with invalid_option", async () => {
+    const user = await createUser("bad-option");
+    signInAs(user);
+    const before = await count();
+    for (const [id, value] of [
+      ["labor.fte_source", "semi"],
+      ["labor.fte_source", 1],
+      ["economy.reference_country", "ZZZ"],
+      ["economy.reference_country", null],
+    ] as const) {
+      expect(
+        await saveScenario({ name: "Bad", values: { [id]: value } }),
+      ).toEqual({
+        ok: false,
+        error: "invalid_input",
+        validation: [{ code: "invalid_option", ids: [id] }],
+      });
+    }
+    expect(
+      await saveScenario({
+        name: "Bad",
+        values: { "demography.life_expectancy": "70" },
+      }),
+    ).toEqual({
+      ok: false,
+      error: "invalid_input",
+      validation: [
+        { code: "not_a_number", ids: ["demography.life_expectancy"] },
+      ],
+    });
+    expect(await count()).toBe(before);
+  });
+
+  it("recomputes on update with the datasets of the new input", async () => {
+    const user = await createUser("update-source");
+    const saved = await saveAs(user, "Plan");
+    expect(saved.datasetVersion).not.toBe("none");
+    signInAs(user);
+    const updated = await updateScenario({
+      id: saved.id,
+      name: "Plan",
+      values: { "labor.fte_source": "manual" },
+    });
+    expect(updated.ok && updated.scenario.datasetVersion).toBe("none");
+  });
+});
+
+describe("scenarios saved with model 0.1 (spec 0031)", () => {
+  // What the 0.1.0 code stored: ten values and a result without the new fields.
+  const OLD_INPUT = {
+    "demography.population_total": 1_000_000,
+    "demography.life_expectancy": 70,
+    "demography.working_start_age": 16,
+    "demography.children_share": 20,
+    "demography.elderly_share": 15,
+    "labor.required_fte_share": 10,
+    "labor.availability": 85,
+    "labor.vocational_education_years": 1.5,
+    "labor.target_period_years": 10,
+    "labor.upper_working_age_reference": 65,
+  };
+
+  async function seedOld(owner: { id: string }, shared = false) {
+    const result = JSON.parse(
+      JSON.stringify(
+        runSimulation({
+          ...defaultInput(),
+          ...OLD_INPUT,
+          "labor.fte_source": "manual",
+        } as never),
+      ),
+    );
+    result.modelVersion = "0.1.0";
+    result.registryVersion = "1";
+    for (const key of ["reference", "datasets"]) delete result[key];
+    delete result.workforce.bySector;
+    delete result.workforce.shortageFte;
+    const row = await prisma.simulationScenario.create({
+      data: {
+        ownerId: owner.id,
+        name: "Old plan",
+        input: encodeJson(OLD_INPUT),
+        result: encodeJson(result),
+        modelVersion: "0.1.0",
+        registryVersion: "1",
+        datasetVersion: "none",
+        computedAt: new Date("2026-01-01T00:00:00.000Z"),
+        isShared: shared,
+        shareToken: shared ? `old-${runId}` : null,
+      },
+    });
+    return { row, result };
+  }
+
+  it("opens in manual mode with identical numbers and an untouched stored result", async () => {
+    const user = await createUser("old-load");
+    const { row, result } = await seedOld(user);
+    signInAs(user);
+
+    const loaded = await loadScenario({ id: row.id });
+
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    expect(loaded.scenario.input["labor.fte_source"]).toBe("manual");
+    expect(loaded.scenario.input["labor.required_fte_share"]).toBe(10);
+    expect(loaded.scenario.input["economy.reference_country"]).toBe("UKR");
+    expect(Object.keys(loaded.scenario.input).sort()).toEqual(
+      Object.keys(defaultInput()).sort(),
+    );
+    // The stored result is returned as stored, never recomputed.
+    expect(loaded.scenario.result).toEqual(result);
+    expect(loaded.scenario.modelVersion).toBe("0.1.0");
+    expect(loaded.scenario.datasetVersion).toBe("none");
+    expect(loaded.scenario.result.periods.necessaryWork).toBeCloseTo(9.7, 1);
+    // The row in the database is unchanged.
+    const after = await prisma.simulationScenario.findUniqueOrThrow({
+      where: { id: row.id },
+    });
+    expect(stored(after.input)).toEqual(OLD_INPUT);
+    expect(stored(after.result)).toEqual(result);
+  });
+
+  it("opens a shared old scenario in manual mode too", async () => {
+    const user = await createUser("old-shared");
+    const { result } = await seedOld(user, true);
+    const shared = await getSharedScenario(`old-${runId}`);
+    expect(shared?.input["labor.fte_source"]).toBe("manual");
+    expect(shared?.input["labor.required_fte_share"]).toBe(10);
+    expect(shared?.result).toEqual(result);
+    expect(shared?.modelVersion).toBe("0.1.0");
+  });
+
+  it("duplicates the stored row as it is, still marked 0.1.0", async () => {
+    const user = await createUser("old-copy");
+    const { row } = await seedOld(user);
+    signInAs(user);
+    const copy = await duplicateScenario({ id: row.id });
+    expect(copy.ok).toBe(true);
+    if (!copy.ok) return;
+    expect(copy.scenario.modelVersion).toBe("0.1.0");
+    expect(copy.scenario.input["labor.fte_source"]).toBe("manual");
   });
 });

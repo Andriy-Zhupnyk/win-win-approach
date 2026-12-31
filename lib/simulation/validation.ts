@@ -5,10 +5,18 @@ import {
   PARAMETERS,
   defaultInput,
   getParameter,
+  isChoice,
+  isParameterActive,
   type ParamId,
   type SimulationInput,
 } from "./registry";
-import type { ConflictRule, ParameterDef, ValidationError } from "./types";
+import type {
+  ConflictRule,
+  InputValue,
+  NumericParameterDef,
+  ParameterDef,
+  ValidationError,
+} from "./types";
 
 export type ResolveResult =
   | { ok: true; input: SimulationInput; defaulted: ParamId[] }
@@ -18,12 +26,18 @@ export type ResolveResult =
 // absorbs floating-point noise such as (0.3 - 0.1) / 0.1 = 2.0000000000000004.
 const STEP_TOLERANCE = 1e-6;
 
-function isOnStep(value: number, def: ParameterDef): boolean {
+function isOnStep(value: number, def: NumericParameterDef): boolean {
   const steps = (value - def.min) / def.step;
   return Math.abs(steps - Math.round(steps)) <= STEP_TOLERANCE;
 }
 
 function checkValue(def: ParameterDef, value: unknown): ValidationError | null {
+  if (isChoice(def)) {
+    // A choice is an option id: a wrong type is as invalid as an unknown id.
+    const known =
+      typeof value === "string" && def.options.some((o) => o.id === value);
+    return known ? null : { code: "invalid_option", ids: [def.id] };
+  }
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return { code: "not_a_number", ids: [def.id] };
   }
@@ -82,8 +96,20 @@ export function resolveInput(partial: Record<string, unknown>): ResolveResult {
       continue;
     }
     values[def.id] = given;
-    const error = checkValue(def, given);
-    if (error) errors.push(error);
+  }
+
+  // A parameter whose `dependsOn` condition is false is hidden and ignored:
+  // an invalid value in it is replaced by the default instead of reported,
+  // because the user cannot see or fix it.
+  for (const def of PARAMETERS) {
+    if (partial[def.id] === undefined) continue;
+    const error = checkValue(def, values[def.id]);
+    if (!error) continue;
+    if (isParameterActive(def, values as Record<string, InputValue>)) {
+      errors.push(error);
+    } else {
+      values[def.id] = def.default;
+    }
   }
 
   const unknownIds = Object.keys(partial)

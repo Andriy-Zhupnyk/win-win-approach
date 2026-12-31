@@ -26,7 +26,7 @@ import type {
   StoredScenario,
 } from "@/lib/simulation-scenarios";
 import type { CompareItem } from "@/lib/simulation/compare";
-import type { ValidationError } from "@/lib/simulation/types";
+import type { InputValue, ValidationError } from "@/lib/simulation/types";
 
 // "My scenarios" (spec 0025): save, update, load, duplicate, delete and share
 // the logged-in user's scenarios. All persistence goes through the Server
@@ -65,7 +65,7 @@ export function ScenariosPanel({
   onCompare,
 }: {
   /** The current, possibly invalid, form values. */
-  values: Record<string, number>;
+  values: Record<string, InputValue>;
   initialScenarios: ScenarioSummary[];
   initialName: string;
   /** Marks invalid controls like Run does; false means nothing may be saved. */

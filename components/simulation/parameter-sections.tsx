@@ -1,14 +1,22 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useId, useState, type ReactNode } from "react";
 import { ParameterControl } from "@/components/simulation/parameter-control";
 import {
   isVisibleIn,
   type SimulationMode,
 } from "@/components/simulation/modes";
-import { sectionKeyBase } from "@/lib/simulation/registry";
+import { optionLabel } from "@/components/simulation/param-display";
+import {
+  getParameter,
+  isChoice,
+  isParameterActive,
+  paramNameKey,
+  sectionKeyBase,
+} from "@/lib/simulation/registry";
 import type {
+  InputValue,
   ParameterDef,
   SectionDef,
   SectionId,
@@ -16,16 +24,18 @@ import type {
 
 // The expandable panels of the settings column (spec 0024), built from the
 // registry: sections in registry order, `planned` ones with a badge and their
-// description only (no controls, no numbers).
+// description only (no controls, no numbers). A parameter that depends on
+// another one (spec 0031) is replaced by a one-line note while its condition
+// is false: it is neither shown nor used.
 
 export type ParameterSectionsProps = {
   sections: readonly SectionDef[];
   parameters: readonly ParameterDef[];
   mode: SimulationMode;
-  values: Record<string, number>;
+  values: Record<string, InputValue>;
   /** Translated error messages per parameter id. */
   errorsById: Record<string, string[]>;
-  onChange: (id: string, value: number) => void;
+  onChange: (id: string, value: InputValue) => void;
   /** Extra content shown inside an active section, below its parameters. */
   extras?: Partial<Record<SectionId, ReactNode>>;
 };
@@ -67,9 +77,9 @@ type PanelProps = {
   parameters: ParameterDef[];
   hasErrors: boolean;
   mode: SimulationMode;
-  values: Record<string, number>;
+  values: Record<string, InputValue>;
   errorsById: Record<string, string[]>;
-  onChange: (id: string, value: number) => void;
+  onChange: (id: string, value: InputValue) => void;
   extra: ReactNode;
 };
 
@@ -133,16 +143,20 @@ function SectionPanel({
               </p>
             ) : (
               <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                {parameters.map((def) => (
-                  <ParameterControl
-                    key={def.id}
-                    def={def}
-                    value={values[def.id]}
-                    errors={errorsById[def.id] ?? []}
-                    research={mode === "research"}
-                    onChange={onChange}
-                  />
-                ))}
+                {parameters.map((def) =>
+                  isParameterActive(def, values) ? (
+                    <ParameterControl
+                      key={def.id}
+                      def={def}
+                      value={values[def.id]}
+                      errors={errorsById[def.id] ?? []}
+                      research={mode === "research"}
+                      onChange={onChange}
+                    />
+                  ) : (
+                    <InactiveNote key={def.id} def={def} />
+                  ),
+                )}
               </div>
             )}
             {extra}
@@ -150,5 +164,28 @@ function SectionPanel({
         )}
       </div>
     </section>
+  );
+}
+
+/** "<name> is used only when <controller> is <option>." for a hidden parameter. */
+function InactiveNote({ def }: { def: ParameterDef }) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const controller = def.dependsOn ? getParameter(def.dependsOn.id) : undefined;
+  if (!def.dependsOn || !controller) return null;
+  const option = isChoice(controller)
+    ? optionLabel(controller, String(def.dependsOn.equals), t, locale)
+    : String(def.dependsOn.equals);
+  return (
+    <p
+      className="py-3 text-sm text-zinc-600 dark:text-zinc-400"
+      data-parameter-inactive={def.id}
+    >
+      {t("simulation.page.control.inactive", {
+        name: t(paramNameKey(def.id)),
+        controller: t(paramNameKey(controller.id)),
+        option,
+      })}
+    </p>
   );
 }

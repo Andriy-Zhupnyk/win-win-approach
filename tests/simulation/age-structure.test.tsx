@@ -3,9 +3,12 @@ import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { AgeStructure } from "@/components/simulation/age-structure";
 import { defaultInput } from "@/lib/simulation/registry";
+import type { InputValue } from "@/lib/simulation/types";
 import { renderWithIntl } from "../helpers/intl";
 
-function values(patch: Record<string, number> = {}): Record<string, number> {
+function values(
+  patch: Record<string, InputValue> = {},
+): Record<string, InputValue> {
   return { ...defaultInput(), ...patch };
 }
 
