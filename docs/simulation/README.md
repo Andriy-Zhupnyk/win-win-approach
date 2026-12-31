@@ -5,7 +5,7 @@ conditions can the period of necessary work be shortened while human needs are
 met. This folder documents the calculation core built in
 spec 0023 (`specs/`). It has
 no UI and no database; the page (0024, see "User interface"), saving (0025)
-and comparison (0026) come in later specs.
+and comparison (0026) are built on top of it in later specs.
 
 **This model does not prove that GS is realizable.** All values are scenario
 assumptions, not statistics of any real country. A short period only says that
@@ -276,8 +276,76 @@ cohort), all with stable English ids. A scenario name that starts with `=`, `+`,
 not run it as a formula. The file name is a slug of the scenario name, or
 `simulation`.
 
-Not part of this spec: publishing to a gallery, discussions about scenarios,
-forks between users and scenario comparison.
+Not part of spec 0025: publishing to a gallery, discussions about scenarios and
+forks between users. Scenario comparison came with spec 0026 (next section).
+
+## Scenario comparison (spec 0026)
+
+Logged-in users can put 2 to 4 results side by side. Comparison only presents
+results that already exist: it recalculates nothing, writes nothing and adds no
+Server Action. Visitors see no compare controls.
+
+**What can be compared.** Saved scenarios of the caller (a "Compare" checkbox
+per row in "My scenarios") and, optionally, the result on screen ("Include the
+current result", labeled "Current result"). The limit is 4 items in total,
+`MAX_COMPARED_SCENARIOS` in `lib/simulation/compare.ts`; the UI blocks a 5th
+selection with a message. Compare selected fetches the stored input and result
+of each ticked scenario with the existing `loadScenario` action, which only
+returns the caller's own; if any fetch fails ("not found" included) an error is
+shown and no table, never a partial one. Shared-link scenarios and other users'
+scenarios cannot be compared.
+
+**The function.** `compareScenarios(items)` in `lib/simulation/compare.ts` is
+pure (the purity scan of `lib/simulation/` covers it). Each item is
+`{ key, label, input, result, modelVersion, registryVersion, datasetVersion }`.
+It returns `{ ok: true, comparison }` or `{ ok: false, error }` with a typed
+code (`too_few_items`, `too_many_items`, `duplicate_keys`); it does not throw.
+The comparison holds:
+
+- `parameters`: one row per registry parameter with `active: true`, in registry
+  order, with every item's value and `differs` (not all equal);
+- `results`: the headline rows in a fixed order (necessary-work period,
+  work-free period, end age, free share of life, required FTE, people required,
+  annual cohort, rating band);
+- `deltas`: for each numeric result, the item's value minus the **baseline**
+  value;
+- `versionsDiffer` and each item's `warnings`.
+
+**Baseline and signs.** The baseline is the first item: the first scenario the
+user ticked (the current result, if included, is appended last). A delta is the
+plain arithmetic difference, so a shorter period is negative and the view
+always prints an explicit sign (`+`, `−`) or "no change". The free share of
+life is a fraction, so its difference is shown in percentage points.
+
+**`null` is not 0.** A value the model could not calculate stays `null` in the
+rows and the deltas, and the view says "not calculable". A delta is `null` when
+either side is `null`, so an infeasible baseline makes every delta `null`. For
+an infeasible scenario the necessary-work period is also `null` (the engine
+keeps the uncapped number internally, but the results panel never shows it, so
+the comparison does not either). No life-cycle bar is drawn for it, only the
+translated reason.
+
+**No ranking.** There is no score, order, "best" or "winner" anywhere: no field
+in the data and no wording in the view. The reader draws the conclusions, and the
+"not proof of feasibility" statement of the results panel is repeated once under
+the table.
+
+**Versions.** If the items do not all share the same model, registry and dataset
+version, a notice says the results may not be strictly comparable and a
+"Versions" row lists each item's versions. Nothing is recalculated to hide the
+difference.
+
+**View.** A closable section under the results with a real `<table>` (columns =
+items, rows grouped as Parameters and Results), a "Show only parameters that
+differ" checkbox (on by default; differing rows carry the text "Differs"), the
+difference to the baseline under each numeric result, the rating band and
+warnings of each item, and one life-cycle bar per feasible item. The bars share
+one age axis scaled to the longest life expectancy among the items, so they are
+visually comparable. On a phone the table scrolls inside a keyboard-focusable,
+named region; the page itself never scrolls sideways.
+
+Not part of this spec: ranking or scoring, sensitivity analysis, saving or
+exporting a comparison, comparison history, comparing shared-link scenarios.
 
 ## One combined effect
 

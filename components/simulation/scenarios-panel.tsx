@@ -12,6 +12,12 @@ import {
   type ScenarioFailure,
 } from "@/app/[locale]/simulation/actions";
 import {
+  CompareCheckbox,
+  CompareControls,
+  useCompareSelection,
+  type CurrentRun,
+} from "@/components/simulation/compare-controls";
+import {
   MAX_SCENARIOS_PER_USER,
   SCENARIO_NAME_MAX_LENGTH,
 } from "@/lib/simulation-scenario-limits";
@@ -19,6 +25,7 @@ import type {
   ScenarioSummary,
   StoredScenario,
 } from "@/lib/simulation-scenarios";
+import type { CompareItem } from "@/lib/simulation/compare";
 import type { ValidationError } from "@/lib/simulation/types";
 
 // "My scenarios" (spec 0025): save, update, load, duplicate, delete and share
@@ -54,6 +61,8 @@ export function ScenariosPanel({
   validate,
   showErrors,
   onStored,
+  current,
+  onCompare,
 }: {
   /** The current, possibly invalid, form values. */
   values: Record<string, number>;
@@ -64,6 +73,10 @@ export function ScenariosPanel({
   showErrors: (errors: ValidationError[]) => void;
   /** Called with a scenario that was saved, updated or loaded. */
   onStored: (scenario: StoredScenario) => void;
+  /** The result on screen, offered as an extra item of a comparison. */
+  current: CurrentRun | null;
+  /** The items to compare (spec 0026); `null` closes the comparison. */
+  onCompare: (items: CompareItem[] | null) => void;
 }) {
   const t = useTranslations("simulation.page.scenarios");
   const locale = useLocale();
@@ -81,6 +94,7 @@ export function ScenariosPanel({
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const selection = useCompareSelection({ scenarios, current, onCompare });
 
   const ok = (key: string) => setStatus({ kind: "ok", text: t(key) });
 
@@ -247,6 +261,8 @@ export function ScenariosPanel({
         ) : null}
       </div>
 
+      {scenarios.length > 0 ? <CompareControls selection={selection} /> : null}
+
       {scenarios.length === 0 ? (
         <p
           className="mt-3 text-sm text-zinc-600 dark:text-zinc-400"
@@ -339,6 +355,11 @@ export function ScenariosPanel({
                     </div>
                   </div>
                 ) : null}
+                <CompareCheckbox
+                  selection={selection}
+                  scenario={scenario}
+                  disabled={busy}
+                />
                 <label className="mt-2 flex min-h-10 items-center gap-2 text-sm sm:min-h-0">
                   <input
                     type="checkbox"
