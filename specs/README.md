@@ -73,6 +73,7 @@ A good spec:
 | 0020 | Next.js security upgrade (16.4.3 to 16.4.6)             | —                |
 | 0021 | Word import keeps paragraph alignment                   | 0017, 0019       |
 | 0022 | Unique labels, edit current version, draft from archive | 0007, 0017, 0018 |
+| 0023 | Simulation engine and parameter registry (v0.1)         | 0004             |
 
 0001–0004 are foundation work and should be done in roughly that order before
 any MVP feature spec starts, since every later spec depends on at least one
