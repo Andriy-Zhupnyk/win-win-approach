@@ -7,17 +7,30 @@ import {
   compareScenarios,
   type CompareItem,
 } from "@/lib/simulation/compare";
+import { datasetVersionOf } from "@/lib/simulation/dataset-version";
 import { runSimulation } from "@/lib/simulation/engine";
-import { PARAMETERS, defaultInput } from "@/lib/simulation/registry";
+import { SECTOR_IDS } from "@/lib/simulation/datasets/sectors";
+import {
+  PARAMETERS,
+  defaultInput,
+  type SimulationInput,
+} from "@/lib/simulation/registry";
+import type { InputValue } from "@/lib/simulation/types";
 
+// Items are in `manual` mode (the v0.1 arithmetic) unless an override says
+// otherwise; the `auto` ones are built with `autoItem`.
 function item(
   key: string,
-  over: Record<string, number> = {},
+  over: Record<string, InputValue> = {},
   versions: Partial<
     Pick<CompareItem, "modelVersion" | "registryVersion" | "datasetVersion">
   > = {},
 ): CompareItem {
-  const input = { ...defaultInput(), ...over };
+  const input = {
+    ...defaultInput(),
+    "labor.fte_source": "manual",
+    ...over,
+  } as SimulationInput;
   const result = runSimulation(input);
   return {
     key,
@@ -26,10 +39,13 @@ function item(
     result,
     modelVersion: result.modelVersion,
     registryVersion: result.registryVersion,
-    datasetVersion: "none",
+    datasetVersion: datasetVersionOf(result.datasets),
     ...versions,
   };
 }
+
+const autoItem = (key: string, over: Record<string, InputValue> = {}) =>
+  item(key, { "labor.fte_source": "auto", ...over });
 
 function ok(items: CompareItem[]) {
   const outcome = compareScenarios(items);
@@ -243,5 +259,94 @@ describe("no judgement", () => {
     const before = JSON.stringify(items);
     compareScenarios(items);
     expect(JSON.stringify(items)).toBe(before);
+  });
+});
+
+describe("string values, unused parameters and sector rows (spec 0031)", () => {
+  it("compares choice values as strings and marks a differing choice", () => {
+    const comparison = ok([
+      autoItem("a"),
+      autoItem("b", { "economy.reference_country": "DEU" }),
+    ]);
+    const row = comparison.parameters.find(
+      (p) => p.id === "economy.reference_country",
+    )!;
+    expect(row.values).toEqual(["UKR", "DEU"]);
+    expect(row.differs).toBe(true);
+    expect(
+      comparison.parameters.filter((p) => p.differs).map((p) => p.id),
+    ).toEqual(["economy.reference_country"]);
+  });
+
+  it("includes the new parameters, with the source as a string", () => {
+    const comparison = ok([autoItem("a"), item("b")]);
+    const ids = comparison.parameters.map((p) => p.id);
+    for (const id of [
+      "labor.fte_source",
+      "economy.reference_country",
+      "needs.relative_to_reference",
+      "production.productivity_relative_to_reference",
+    ]) {
+      expect(ids).toContain(id);
+    }
+    const source = comparison.parameters.find(
+      (p) => p.id === "labor.fte_source",
+    )!;
+    expect(source.values).toEqual(["auto", "manual"]);
+    expect(source.differs).toBe(true);
+  });
+
+  it("does not let an unused value make a row differ", () => {
+    // Both are auto: the manual percentage is unused and may differ freely.
+    const comparison = ok([
+      autoItem("a"),
+      autoItem("b", { "labor.required_fte_share": 50 }),
+    ]);
+    const share = comparison.parameters.find(
+      (p) => p.id === "labor.required_fte_share",
+    )!;
+    expect(share.values).toEqual([10, 50]);
+    expect(share.used).toEqual([false, false]);
+    expect(share.differs).toBe(false);
+    // Auto against manual: the percentage is used by one item only.
+    const mixed = ok([autoItem("a"), item("b")]);
+    const mixedShare = mixed.parameters.find(
+      (p) => p.id === "labor.required_fte_share",
+    )!;
+    expect(mixedShare.used).toEqual([false, true]);
+    expect(mixedShare.differs).toBe(true);
+  });
+
+  it("has no sector rows when every item is manual", () => {
+    expect(ok([item("a"), item("b")]).sectors).toBeNull();
+  });
+
+  it("lists the 13 sectors with values, deltas to the baseline and null for no data", () => {
+    const comparison = ok([
+      autoItem("a"),
+      autoItem("b", { "needs.relative_to_reference": 2 }),
+    ]);
+    expect(comparison.sectors?.map((row) => row.id)).toEqual([...SECTOR_IDS]);
+    const industry = comparison.sectors!.find((row) => row.id === "industry")!;
+    const [first, second] = industry.values as number[];
+    expect(second).toBeCloseTo(first * 2, 6);
+    expect(industry.deltas[0]).toBe(0);
+    expect(industry.deltas[1]).toBeCloseTo(first, 6);
+    const ecology = comparison.sectors!.find((row) => row.id === "ecology")!;
+    expect(ecology.values).toEqual([null, null]);
+    expect(ecology.deltas).toEqual([null, null]);
+  });
+
+  it("shows null sector values for a manual item next to an auto one", () => {
+    const comparison = ok([autoItem("a"), item("b")]);
+    const industry = comparison.sectors!.find((row) => row.id === "industry")!;
+    expect(industry.values[1]).toBeNull();
+    expect(industry.deltas[1]).toBeNull();
+  });
+
+  it("flags different dataset strings as different versions", () => {
+    expect(ok([autoItem("a"), autoItem("b")]).versionsDiffer).toBe(false);
+    expect(ok([autoItem("a"), item("b")]).versionsDiffer).toBe(true);
+    expect(ok([autoItem("a"), autoItem("b", {})]).versionsDiffer).toBe(false);
   });
 });

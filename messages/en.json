@@ -367,7 +367,7 @@
       },
       "needs": {
         "name": "Needs and standard of living",
-        "description": "Planned: what people need and the standard of living to be met."
+        "description": "How much a person needs compared with the reference country."
       },
       "distribution": {
         "name": "Resource distribution",
@@ -375,11 +375,11 @@
       },
       "production": {
         "name": "Production, technology and automation",
-        "description": "Planned: labor productivity and the combined effect of technology."
+        "description": "How productive work is compared with the reference country, with automation and AI in one factor."
       },
       "economy": {
         "name": "Economic structure",
-        "description": "Planned: how the economy is divided into sectors."
+        "description": "Which real country's sector structure the workforce is based on."
       },
       "labor": {
         "name": "Labor and vocational education",
@@ -406,7 +406,8 @@
       "people": "people",
       "years": "years",
       "percent": "%",
-      "percent_of_population": "% of population"
+      "percent_of_population": "% of population",
+      "ratio": "× reference"
     },
     "params": {
       "demography_population_total": {
@@ -423,7 +424,7 @@
       },
       "demography_children_share": {
         "name": "Children share",
-        "description": "Share of the population that are children. Used only to split the population into age groups; it does not change the period of necessary work in this version. A scenario assumption, not a statistic."
+        "description": "Share of the population that are children. With a reference country it sets the working-age population (people aged 16 and over) used for the sector workforce; otherwise it only splits the population into age groups. A scenario assumption, not a statistic."
       },
       "demography_elderly_share": {
         "name": "Elderly share",
@@ -431,7 +432,7 @@
       },
       "labor_required_fte_share": {
         "name": "Required workforce (FTE share)",
-        "description": "Full-time-equivalent workers the society needs, as a share of the population. In this version it is entered directly; later it will be calculated from needs and labor productivity. A scenario assumption, not a statistic."
+        "description": "Full-time-equivalent workers the society needs, as a share of the population. Used only with the manual percentage; with a reference country the workforce is derived from its sectors. A scenario assumption, not a statistic."
       },
       "labor_availability": {
         "name": "Availability for work",
@@ -448,6 +449,26 @@
       "labor_upper_working_age_reference": {
         "name": "Upper working age (reference)",
         "description": "Reference age that ends the traditional working life. Minus the working start age, it gives the reference threshold (49 years with 65 and 16). A scenario assumption, not a statistic."
+      },
+      "labor_fte_source": {
+        "name": "Workforce source",
+        "description": "Where the required workforce comes from. \"From reference country\" derives it from a real country's employment by sector (ILOSTAT). \"Manual percentage\" uses the single share you enter, as in model version 0.1. A scenario assumption.",
+        "options": {
+          "auto": "From reference country",
+          "manual": "Manual percentage"
+        }
+      },
+      "economy_reference_country": {
+        "name": "Reference country",
+        "description": "The country whose employment by sector and employment rate (ILOSTAT) set the sector structure of the workforce. Ukraine is the default only because it is in both datasets; its reference year is 2021, before 2022. The country data are official statistics; choosing the country is an assumption."
+      },
+      "needs_relative_to_reference": {
+        "name": "Needs relative to the reference country",
+        "description": "Needs per person compared with the reference country: 1 means the same, 2 means twice as much. Multiplies the required workforce of every sector. A scenario assumption, not a statistic."
+      },
+      "production_productivity_relative_to_reference": {
+        "name": "Productivity relative to the reference country",
+        "description": "One combined factor for labor productivity, automation and AI, so their effects are never counted twice: 1 means the same as the reference country, 2 means each worker produces twice as much. Divides the required workforce of every sector. A scenario assumption."
       }
     },
     "ratings": {
@@ -485,14 +506,26 @@
       "target_not_met": "The period of necessary work ({period} years) is longer than the target of {target} years.",
       "infeasible_exceeds_lifespan": "Infeasible: the necessary work ({period} years) does not fit into the {available} years between the working start age and life expectancy.",
       "infeasible_no_available_workforce": "Infeasible: there is no available workforce, so the required work cannot be done.",
-      "uncalibrated_assumptions": "All values are uncalibrated scenario assumptions, not statistics of any real country.",
-      "simplified_model": "This is a simplified model. A short period of necessary work does not prove that the scenario is realizable."
+      "uncalibrated_assumptions": "All values except the reference-country data are uncalibrated scenario assumptions. The reference data describe that country in its reference year.",
+      "simplified_model": "This is a simplified model. A short period of necessary work does not prove that the scenario is realizable.",
+      "reference_based_estimate": "The workforce by sector is a reference-based estimate (how many people work in each sector today in the reference country), not a forecast of needs and not a minimum workforce.",
+      "persons_treated_as_fte": "Persons employed are treated as full-time equivalents because the data have no hours worked.",
+      "ecology_omitted": "Ecology has no reference data, so the total workforce omits it.",
+      "sectors_missing_in_reference": "Sectors without data for this country (count: {count}) are also left out of the total.",
+      "unallocated_omitted": "{share}% of the reference country's employment is not classified by sector in the data; it is not assigned to any sector and is left out of the total.",
+      "reference_year_before_2022": "The reference data include a year before 2022 and may not reflect the country's situation today."
     },
     "assumptions": {
-      "scenario_values_not_statistics": "Every parameter is a scenario assumption, not statistics of a real country.",
+      "scenario_values_not_statistics": "Parameter values are scenario assumptions, not statistics of a real country. Only the reference-country data come from statistics.",
       "stable_population": "The population is stable: each year's cohort equals the population divided by life expectancy.",
       "fte_share_is_input": "The required workforce (FTE share) is entered directly; it is not yet derived from needs and productivity.",
-      "education_counts_as_necessary_work": "Vocational education years are counted as part of the period of necessary work."
+      "education_counts_as_necessary_work": "Vocational education years are counted as part of the period of necessary work.",
+      "fte_from_reference_sectors": "The required workforce is derived from the reference country's employment by sector, scaled to this scenario's working-age population and changed only by the two relative factors.",
+      "reference_based_not_forecast": "The sector workforce is a reference-based estimate of how many people work in each sector today in the reference country. It is not a forecast of needs and not a minimum workforce.",
+      "persons_treated_as_fte": "Persons employed are treated as full-time equivalents (hours worked are not in the data).",
+      "working_age_approximation": "The scenario's working-age population is people aged 16 and over by the model's definition; the dataset's employment rate is for people aged 15 and over. The one-year difference is an approximation.",
+      "single_productivity_factor": "Productivity, automation and AI are one combined factor, so their effects are never counted twice. Later parameters will feed this same factor.",
+      "shortage_allocated_proportionally": "The gap to the target period is split over the sectors in proportion to their required workforce. This is a simplification."
     },
     "limitations": {
       "no_sectors": "No sector breakdown of the workforce.",
@@ -500,7 +533,9 @@
       "no_finances": "No money, prices or finances.",
       "no_mortality": "No mortality before the end of life expectancy and no changing age structure.",
       "no_transition_investment": "No investment or time needed for the transition.",
-      "no_proof_of_feasibility": "The model checks arithmetic only and does not prove that the scenario can be realized."
+      "no_proof_of_feasibility": "The model checks arithmetic only and does not prove that the scenario can be realized.",
+      "ecology_no_reference_data": "Ecology has no reference data and is not included in the workforce total.",
+      "uniform_factors_all_sectors": "The needs and productivity factors apply equally to all sectors. There is no sector-specific productivity, no hours worked, and no trade or imports."
     },
     "unavailable": {
       "sector_workforce": "Workforce by sector",
@@ -516,7 +551,8 @@
       "no_resource_model": "This version has no model of natural resources.",
       "no_demography_model": "This version has no detailed demographic model.",
       "no_transition_model": "This version has no model of the transition.",
-      "no_sensitivity_analysis": "This version has no sensitivity analysis."
+      "no_sensitivity_analysis": "This version has no sensitivity analysis.",
+      "no_minimum_model": "This version estimates a reference-based workforce, not a minimum."
     },
     "page": {
       "title": "Simulation",
@@ -568,7 +604,8 @@
       "control": {
         "assumption": "Scenario assumption",
         "range": "Allowed range: {min} to {max} {unit}",
-        "slider": "{name}, slider"
+        "slider": "{name}, slider",
+        "inactive": "{name} is used only when “{controller}” is “{option}”."
       },
       "research": {
         "id": "Id",
@@ -586,7 +623,8 @@
           "calibrated": "Calibrated"
         },
         "modules": {
-          "workforce_balance": "Workforce balance"
+          "workforce_balance": "Workforce balance",
+          "sector_workforce": "Workforce by sector"
         }
       },
       "age": {
@@ -610,7 +648,8 @@
           "population_shares_exceed_100": "The shares of children and people aged 65 and over together cannot exceed 100%.",
           "working_start_age_not_below_life_expectancy": "The working start age must be below life expectancy.",
           "upper_working_age_not_above_start_age": "The upper working age must be above the working start age."
-        }
+        },
+        "invalid_option": "Choose one of the available options."
       },
       "values": {
         "years": "{value} years",
@@ -692,7 +731,8 @@
           "invalid_request": "The request was not understood. Reload the page and try again.",
           "unavailable": "Saved scenarios are temporarily unavailable. Your values are kept; try again later.",
           "failed": "Something went wrong. Try again."
-        }
+        },
+        "datasetMismatch": "This result was calculated with dataset version {stored}; the current version is {current}. Running the simulation again uses the current data."
       },
       "shared": {
         "title": "Shared scenario",
@@ -742,7 +782,25 @@
         "values": {
           "fte": "{value} FTE",
           "points": "{value} percentage points"
-        }
+        },
+        "sectorsGroup": "Workforce by sector (FTE, reference-based estimate)",
+        "notUsed": "not used",
+        "manualNoSectors": "manual mode: no sector breakdown"
+      },
+      "sector": {
+        "heading": "Workforce by sector",
+        "estimateNote": "Reference-based estimate, not a forecast of needs: how many people work in each sector today in the reference country, scaled to this scenario.",
+        "reference": "Reference: {country}. Employment by sector: {employmentYear}. Employment rate: {rateYear}. Data: {datasets}.",
+        "noData": "No reference data",
+        "fte": "{value} FTE",
+        "share": "{value} of the total",
+        "gap": "Gap to the target period: {value} FTE",
+        "gapNote": "The gap to the target period is the workforce the annual cohorts cannot supply by then, split over the sectors in proportion to their required FTE. It is not a forecast.",
+        "totalFte": "Total FTE (reference-based estimate)",
+        "totalHeadcount": "Total head-count (FTE divided by availability)",
+        "totalGap": "Total gap to the target period",
+        "attributionHeading": "Data source",
+        "rowLabel": "{name}: {fte}, {share}"
       }
     }
   }

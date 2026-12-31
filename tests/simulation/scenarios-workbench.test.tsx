@@ -25,7 +25,8 @@ import type {
 } from "@/lib/simulation-scenarios";
 import { runSimulation } from "@/lib/simulation/engine";
 import { defaultInput } from "@/lib/simulation/registry";
-import { MODEL_VERSION } from "@/lib/simulation/version";
+import { datasetVersionOf } from "@/lib/simulation/dataset-version";
+import { MODEL_VERSION, REGISTRY_VERSION } from "@/lib/simulation/version";
 import { renderWithIntl } from "../helpers/intl";
 
 const input = (name: string) => screen.getByRole("spinbutton", { name });
@@ -46,13 +47,14 @@ const summary = (over: Partial<ScenarioSummary> = {}): ScenarioSummary => ({
 
 function stored(over: Partial<StoredScenario> = {}): StoredScenario {
   const values = { ...defaultInput(), "demography.life_expectancy": 80 };
+  const result = runSimulation(values);
   return {
     ...summary(),
     input: values,
-    result: runSimulation(values),
+    result,
     modelVersion: MODEL_VERSION,
-    registryVersion: "1",
-    datasetVersion: "none",
+    registryVersion: REGISTRY_VERSION,
+    datasetVersion: datasetVersionOf(result.datasets),
     computedAt: "2026-12-30T10:00:00.000Z",
     ...over,
   };
@@ -206,7 +208,7 @@ describe("logged-in user", () => {
     expect(input("Life expectancy")).toHaveValue(80);
     expect(screen.getByLabelText("Scenario name")).toHaveValue("Plan A");
     expect(screen.getByTestId("versions")).toHaveTextContent(
-      `Model version ${MODEL_VERSION}, registry version 1`,
+      `Model version ${MODEL_VERSION}, registry version ${REGISTRY_VERSION}`,
     );
     expect(screen.queryByTestId("model-mismatch-notice")).toBeNull();
     expect(screen.queryByTestId("stale-notice")).toBeNull();
@@ -240,6 +242,112 @@ describe("logged-in user", () => {
     expect(screen.getByTestId("versions")).toHaveTextContent(
       `Model version ${MODEL_VERSION}`,
     );
+  });
+
+  it("sends string values (the source and the country) when saving", async () => {
+    actions.saveScenario.mockResolvedValue({ ok: true, scenario: stored() });
+    renderWithIntl(<SimulationWorkbench loggedIn />);
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Reference country" }),
+      {
+        target: { value: "DEU" },
+      },
+    );
+    fireEvent.change(screen.getByLabelText("Scenario name"), {
+      target: { value: "Germany" },
+    });
+    click("Save scenario");
+    await screen.findByText("Scenario saved.");
+    const payload = actions.saveScenario.mock.calls[0][0];
+    expect(payload.name).toBe("Germany");
+    expect(payload.values["labor.fte_source"]).toBe("auto");
+    expect(payload.values["economy.reference_country"]).toBe("DEU");
+    expect(typeof payload.values["demography.life_expectancy"]).toBe("number");
+  });
+
+  it("loads a manual scenario: the source and its percentage come back", async () => {
+    const values = {
+      ...defaultInput(),
+      "labor.fte_source": "manual",
+      "labor.required_fte_share": 25,
+    };
+    const result = runSimulation(values);
+    actions.loadScenario.mockResolvedValue({
+      ok: true,
+      scenario: stored({ input: values, result, datasetVersion: "none" }),
+    });
+    renderWithIntl(<SimulationWorkbench loggedIn scenarios={[summary()]} />);
+    click("Load: Plan A");
+    await screen.findByText("Scenario loaded.");
+    expect(
+      screen.getByRole("radio", { name: "Manual percentage" }),
+    ).toBeChecked();
+    expect(input("Required workforce (FTE share)")).toHaveValue(25);
+    expect(screen.queryByTestId("sector-workforce")).toBeNull();
+    expect(screen.queryByTestId("stale-notice")).toBeNull();
+  });
+
+  it("shows a notice when the stored result used an older dataset version", async () => {
+    const base = stored();
+    const old = stored({
+      datasetVersion: "ilostat-employment-by-sector@2025-01-01",
+      result: {
+        ...base.result,
+        datasets: [
+          { id: "ilostat-employment-by-sector", version: "2025-01-01" },
+        ],
+      },
+    });
+    actions.loadScenario.mockResolvedValue({ ok: true, scenario: old });
+    renderWithIntl(<SimulationWorkbench loggedIn scenarios={[summary()]} />);
+    click("Load: Plan A");
+    const notice = await screen.findByTestId("model-mismatch-notice");
+    expect(notice).toHaveTextContent(
+      "calculated with dataset version ilostat-employment-by-sector@2025-01-01; the current version is ilostat-employment-by-sector@2026-12-31",
+    );
+    // Same model version: no model sentence.
+    expect(notice).not.toHaveTextContent(/model version/);
+    // The stored result is shown as stored (not recomputed).
+    expect(screen.getByTestId("sector-reference")).toHaveTextContent(
+      "Reference: Ukraine",
+    );
+    click("Run simulation");
+    expect(screen.queryByTestId("model-mismatch-notice")).toBeNull();
+  });
+
+  it("opens an old v0.1 result next to its upgraded manual input without a stale notice", async () => {
+    const values = {
+      ...defaultInput(),
+      "labor.fte_source": "manual",
+    };
+    const old = runSimulation(values);
+    // A 0.1.0 result had none of the new fields.
+    const legacy = JSON.parse(JSON.stringify(old));
+    legacy.modelVersion = "0.1.0";
+    legacy.registryVersion = "1";
+    delete legacy.reference;
+    delete legacy.datasets;
+    delete legacy.workforce.bySector;
+    delete legacy.workforce.shortageFte;
+    actions.loadScenario.mockResolvedValue({
+      ok: true,
+      scenario: stored({
+        input: values,
+        result: legacy,
+        modelVersion: "0.1.0",
+        registryVersion: "1",
+        datasetVersion: "none",
+      }),
+    });
+    renderWithIntl(<SimulationWorkbench loggedIn scenarios={[summary()]} />);
+    click("Load: Plan A");
+    await screen.findByText("Scenario loaded.");
+    expect(screen.getByTestId("model-mismatch-notice")).toHaveTextContent(
+      "model version 0.1.0",
+    );
+    expect(screen.queryByTestId("sector-workforce")).toBeNull();
+    expect(screen.queryByTestId("stale-notice")).toBeNull();
+    expect(screen.getByTestId("necessary-work")).toHaveTextContent("9.7 years");
   });
 
   it("updates the loaded scenario with the current values", async () => {
@@ -353,15 +461,24 @@ describe("export", () => {
     const parsed = JSON.parse(body);
     expect(parsed.input).toEqual(defaultInput());
     expect(parsed.modelVersion).toBe(MODEL_VERSION);
-    expect(parsed.registryVersion).toBe("1");
-    expect(parsed.datasetVersion).toBe("none");
+    expect(parsed.registryVersion).toBe(REGISTRY_VERSION);
+    expect(parsed.datasetVersion).toBe(
+      "ilostat-employment-by-sector@2026-12-31+ilostat-employment-to-population@2026-12-31",
+    );
+    expect(parsed.input["labor.fte_source"]).toBe("auto");
+    expect(parsed.input["economy.reference_country"]).toBe("UKR");
 
     click("Export CSV");
     const [csvName, csvMime, csv] = download.downloadText.mock.calls[1];
     expect(csvName).toBe("simulation.csv");
     expect(csvMime).toMatch(/text\/csv/);
     expect(csv).toContain("input,demography.life_expectancy,70");
-    expect(csv).toContain("meta,dataset_version,none");
+    expect(csv).toContain("input,labor.fte_source,auto");
+    expect(csv).toContain("input,economy.reference_country,UKR");
+    expect(csv).toContain("result,sector_fte.industry,");
+    expect(csv).toContain(
+      "meta,dataset_version,ilostat-employment-by-sector@2026-12-31+ilostat-employment-to-population@2026-12-31",
+    );
   });
 
   it("names the file and the export after a loaded scenario", async () => {
@@ -392,8 +509,8 @@ describe("opened from a share link", () => {
     authorName: "Someone",
     savedAt: "2026-12-30T10:00:00.000Z",
     modelVersion: MODEL_VERSION,
-    registryVersion: "1",
-    datasetVersion: "none",
+    registryVersion: REGISTRY_VERSION,
+    datasetVersion: stored().datasetVersion,
     input: stored().input,
     result: stored().result,
   };

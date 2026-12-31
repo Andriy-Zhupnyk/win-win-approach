@@ -14,11 +14,7 @@ import {
   EMPLOYMENT_BY_SECTOR_ID,
   EMPLOYMENT_RATE_ID,
 } from "@/lib/simulation/datasets/types";
-import {
-  DATASET_VERSION,
-  MODEL_VERSION,
-  REGISTRY_VERSION,
-} from "@/lib/simulation/version";
+import { MODEL_VERSION, REGISTRY_VERSION } from "@/lib/simulation/version";
 
 const repo = path.resolve(import.meta.dirname, "../..");
 const dataDir = path.join(repo, "data/simulation", EMPLOYMENT_RATE_ID);
@@ -189,11 +185,11 @@ describe("referenceCountries", () => {
   });
 });
 
-describe("no simulation behavior changes", () => {
-  it("keeps the version constants", () => {
-    expect(DATASET_VERSION).toBe("none");
-    expect(MODEL_VERSION).toBe("0.1.0");
-    expect(REGISTRY_VERSION).toBe("1");
+describe("simulation versions", () => {
+  // Spec 0031: the sector module reads both datasets, so the model changed.
+  it("has the v0.2 version constants", () => {
+    expect(MODEL_VERSION).toBe("0.2.0");
+    expect(REGISTRY_VERSION).toBe("2");
   });
 });
 

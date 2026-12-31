@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getFormatter, getLocale, getTranslations } from "next-intl/server";
+import { valueText } from "@/components/simulation/param-display";
 import { ResultsPanel } from "@/components/simulation/results-panel";
 import { Link } from "@/i18n/navigation";
 import { getSharedScenario } from "@/lib/simulation-scenarios";
 import {
   PARAMETERS,
+  isParameterActive,
   paramNameKey,
-  unitKey,
   type SimulationInput,
 } from "@/lib/simulation/registry";
 
@@ -39,6 +40,7 @@ export default async function SharedScenarioPage({
 
   const t = await getTranslations();
   const format = await getFormatter();
+  const locale = await getLocale();
 
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10 sm:px-6">
@@ -86,7 +88,10 @@ export default async function SharedScenarioPage({
               <dt className="text-zinc-600 dark:text-zinc-400">
                 {t(`simulation.page.shared.${key}`)}
               </dt>
-              <dd className="font-medium" data-testid={`shared-${key}`}>
+              <dd
+                className="font-medium [overflow-wrap:anywhere]"
+                data-testid={`shared-${key}`}
+              >
                 {value}
               </dd>
             </div>
@@ -110,23 +115,28 @@ export default async function SharedScenarioPage({
             </tr>
           </thead>
           <tbody>
-            {PARAMETERS.map((p) => (
-              <tr
-                key={p.id}
-                className="border-b border-zinc-200 dark:border-zinc-800"
-              >
-                <th scope="row" className="break-words py-2 pr-3 font-normal">
-                  {t(paramNameKey(p.id))}
-                </th>
-                <td className="break-words py-2">
-                  {format.number(
-                    scenario.input[p.id as keyof SimulationInput] ?? p.default,
-                    { maximumFractionDigits: 2 },
-                  )}{" "}
-                  {t(unitKey(p.unit))}
-                </td>
-              </tr>
-            ))}
+            {PARAMETERS.filter((p) => isParameterActive(p, scenario.input)).map(
+              (p) => (
+                <tr
+                  key={p.id}
+                  className="border-b border-zinc-200 dark:border-zinc-800"
+                >
+                  <th scope="row" className="break-words py-2 pr-3 font-normal">
+                    {t(paramNameKey(p.id))}
+                  </th>
+                  <td className="break-words py-2">
+                    {valueText(
+                      p,
+                      scenario.input[p.id as keyof SimulationInput] ??
+                        p.default,
+                      t,
+                      locale,
+                      (n) => format.number(n, { maximumFractionDigits: 2 }),
+                    )}
+                  </td>
+                </tr>
+              ),
+            )}
           </tbody>
         </table>
       </section>

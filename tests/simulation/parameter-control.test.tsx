@@ -1,18 +1,27 @@
 // Spec 0024 — the generic control: any registry parameter, one component.
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ParameterControl } from "@/components/simulation/parameter-control";
 import { getParameter } from "@/lib/simulation/registry";
-import type { ParameterDef } from "@/lib/simulation/types";
+import type {
+  ChoiceParameterDef,
+  InputValue,
+  NumericParameterDef,
+  ParameterDef,
+} from "@/lib/simulation/types";
 import { renderWithIntl } from "../helpers/intl";
 
-const life = getParameter("demography.life_expectancy")!;
-const population = getParameter("demography.population_total")!;
-const children = getParameter("demography.children_share")!;
+const life = getParameter("demography.life_expectancy") as NumericParameterDef;
+const population = getParameter(
+  "demography.population_total",
+) as NumericParameterDef;
+const elderly = getParameter("demography.elderly_share") as NumericParameterDef;
+const source = getParameter("labor.fte_source") as ChoiceParameterDef;
+const country = getParameter("economy.reference_country") as ChoiceParameterDef;
 
 function renderControl(
   def: ParameterDef,
-  value: number,
+  value: InputValue,
   extra: { errors?: string[]; research?: boolean } = {},
 ) {
   const onChange = vi.fn();
@@ -83,7 +92,7 @@ describe("ParameterControl", () => {
   });
 
   it("renders a linear number parameter without a slider", () => {
-    renderControl({ ...children, control: "number" }, 20);
+    renderControl({ ...elderly, control: "number" }, 15);
     expect(screen.getByRole("spinbutton")).toBeInTheDocument();
     expect(screen.queryByRole("slider")).not.toBeInTheDocument();
   });
@@ -111,20 +120,76 @@ describe("ParameterControl", () => {
   });
 
   it("says informational-only for a parameter no module reads", () => {
-    renderControl(children, 20, { research: true });
+    renderControl(elderly, 15, { research: true });
     expect(screen.getByText("none (informational only)")).toBeInTheDocument();
   });
 
-  it.each(["radio", "select", "checkbox", "segmented"] as const)(
-    "fails loudly for the unsupported control kind %s",
-    (control) => {
-      const spy = vi
-        .spyOn(console, "error")
-        .mockImplementation(() => undefined);
-      expect(() => renderControl({ ...life, control }, 70)).toThrow(
-        /not supported/,
-      );
-      spy.mockRestore();
-    },
-  );
+  it("renders a segmented choice as radios from the registry options", () => {
+    const onChange = renderControl(source, "auto", { research: true });
+    expect(
+      screen.getByRole("group", { name: "Workforce source" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("radio", { name: "From reference country" }),
+    ).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "Manual percentage" }));
+    expect(onChange).toHaveBeenCalledWith("labor.fte_source", "manual");
+    expect(screen.getByText("labor.fte_source")).toBeInTheDocument();
+    expect(
+      screen.getByText("Workforce balance, Workforce by sector"),
+    ).toBeInTheDocument();
+  });
+
+  it("renders a select choice with localized country names", () => {
+    const onChange = renderControl(country, "UKR");
+    const select = screen.getByRole("combobox", { name: "Reference country" });
+    expect(select).toHaveValue("UKR");
+    expect(within(select).getAllByRole("option")).toHaveLength(
+      country.options.length,
+    );
+    expect(
+      within(select).getByRole("option", { name: "Germany" }),
+    ).toBeInTheDocument();
+    fireEvent.change(select, { target: { value: "DEU" } });
+    expect(onChange).toHaveBeenCalledWith("economy.reference_country", "DEU");
+    // The country data are official statistics: no "assumption" badge.
+    expect(screen.queryByText("Scenario assumption")).toBeNull();
+  });
+
+  it("localizes country names in Ukrainian and sorts them by the locale", () => {
+    renderWithIntl(
+      <ParameterControl
+        def={country}
+        value="DEU"
+        errors={[]}
+        research={false}
+        onChange={() => undefined}
+      />,
+      "uk",
+    );
+    const select = screen.getByRole("combobox");
+    expect(
+      within(select).getByRole("option", { name: "Німеччина" }),
+    ).toBeInTheDocument();
+    expect(
+      within(select).getByRole("option", { name: "Україна" }),
+    ).toBeInTheDocument();
+    const labels = within(select)
+      .getAllByRole("option")
+      .map((o) => o.textContent ?? "");
+    expect(labels).toEqual(
+      [...labels].sort((a, b) => a.localeCompare(b, "uk")),
+    );
+  });
+
+  it("ties a choice error to the control", () => {
+    renderControl(country, "UKR", {
+      errors: ["Choose one of the available options."],
+    });
+    const select = screen.getByRole("combobox");
+    expect(select).toHaveAttribute("aria-invalid", "true");
+    expect(select).toHaveAccessibleDescription(
+      /Choose one of the available options\./,
+    );
+  });
 });

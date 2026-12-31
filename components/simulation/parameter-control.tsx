@@ -1,8 +1,10 @@
 "use client";
 
-import { useFormatter, useTranslations } from "next-intl";
-import { useId, type ChangeEvent } from "react";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { useId, type ChangeEvent, type ReactNode } from "react";
+import { optionLabel } from "@/components/simulation/param-display";
 import {
+  isChoice,
   paramDescriptionKey,
   paramNameKey,
   unitKey,
@@ -12,7 +14,12 @@ import {
   SLIDER_STEPS,
   valueToPosition,
 } from "@/lib/simulation/scale";
-import type { ParameterDef } from "@/lib/simulation/types";
+import type {
+  ChoiceParameterDef,
+  InputValue,
+  NumericParameterDef,
+  ParameterDef,
+} from "@/lib/simulation/types";
 
 // One generic control for any registry parameter (spec 0024). Everything it
 // shows (name, description, unit, range, assumption marker, research details)
@@ -20,38 +27,45 @@ import type { ParameterDef } from "@/lib/simulation/types";
 // the registry appears without UI changes.
 //
 // `value` is NaN while the number input is empty or not a number; validation
-// reports it on Run (values are never silently clamped).
+// reports it on Run (values are never silently clamped). A choice (spec 0031)
+// has an option id (string) as its value.
 
 export type ParameterControlProps = {
   def: ParameterDef;
-  value: number;
+  value: InputValue;
   /** Already translated messages for this control, from the last failed run. */
   errors: string[];
   /** Research mode: also show id, source type, calibration, modules. */
   research: boolean;
-  onChange: (id: string, value: number) => void;
+  onChange: (id: string, value: InputValue) => void;
 };
 
 const INPUT =
   "min-h-10 rounded border border-zinc-300 bg-white px-2 py-1 text-zinc-900 sm:min-h-0 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50";
 
-export function ParameterControl({
+/** Renders the control the registry asks for: numeric or choice. */
+export function ParameterControl(props: ParameterControlProps) {
+  const { def, value } = props;
+  return isChoice(def) ? (
+    <ChoiceControl {...props} def={def} value={String(value)} />
+  ) : (
+    <NumericControl {...props} def={def} value={Number(value)} />
+  );
+}
+
+function NumericControl({
   def,
   value,
   errors,
   research,
   onChange,
-}: ParameterControlProps) {
+}: Omit<ParameterControlProps, "def" | "value"> & {
+  def: NumericParameterDef;
+  value: number;
+}) {
   const t = useTranslations();
   const format = useFormatter();
   const base = useId();
-
-  if (def.control !== "slider" && def.control !== "number") {
-    // Fail loudly: no registry parameter uses the other kinds yet (spec 0024).
-    throw new Error(
-      `Control kind "${def.control}" of "${def.id}" is not supported yet`,
-    );
-  }
 
   const number = (n: number) => format.number(n, { maximumFractionDigits: 2 });
   const name = t(paramNameKey(def.id));
@@ -107,11 +121,7 @@ export function ParameterControl({
         >
           {name}
         </label>
-        {def.sourceType === "assumption" ? (
-          <span className="rounded border border-amber-300 px-1.5 py-0.5 text-xs text-amber-800 dark:border-amber-700 dark:text-amber-300">
-            {t("simulation.page.control.assumption")}
-          </span>
-        ) : null}
+        <AssumptionBadge def={def} />
       </div>
       <p
         id={ids.description}
@@ -167,43 +177,178 @@ export function ParameterControl({
         })}
       </p>
 
-      {errors.length > 0 ? (
-        <div id={ids.errors} className="mt-1">
-          {errors.map((message) => (
-            <p
-              key={message}
-              className="text-sm font-medium text-red-700 dark:text-red-400"
-            >
-              {message}
-            </p>
-          ))}
-        </div>
-      ) : null}
+      <Errors id={ids.errors} errors={errors} />
 
-      {research ? (
-        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-          <dt>{t("simulation.page.research.id")}</dt>
-          <dd className="[overflow-wrap:anywhere]">
-            <code>{def.id}</code>
-          </dd>
-          <dt>{t("simulation.page.research.sourceType")}</dt>
-          <dd>{t(`simulation.page.research.sourceTypes.${def.sourceType}`)}</dd>
-          <dt>{t("simulation.page.research.calibration")}</dt>
-          <dd>
-            {t(
-              `simulation.page.research.calibrationStatuses.${def.calibrationStatus}`,
-            )}
-          </dd>
-          <dt>{t("simulation.page.research.affects")}</dt>
-          <dd>
-            {def.affects.length === 0
-              ? t("simulation.page.research.informationalOnly")
-              : def.affects
-                  .map((m) => t(`simulation.page.research.modules.${m}`))
-                  .join(", ")}
-          </dd>
-        </dl>
-      ) : null}
+      {research ? <ResearchDetails def={def} /> : null}
+    </div>
+  );
+}
+
+function ResearchDetails({ def }: { def: ParameterDef }) {
+  const t = useTranslations();
+  return (
+    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+      <dt>{t("simulation.page.research.id")}</dt>
+      <dd className="[overflow-wrap:anywhere]">
+        <code>{def.id}</code>
+      </dd>
+      <dt>{t("simulation.page.research.sourceType")}</dt>
+      <dd>{t(`simulation.page.research.sourceTypes.${def.sourceType}`)}</dd>
+      <dt>{t("simulation.page.research.calibration")}</dt>
+      <dd>
+        {t(
+          `simulation.page.research.calibrationStatuses.${def.calibrationStatus}`,
+        )}
+      </dd>
+      <dt>{t("simulation.page.research.affects")}</dt>
+      <dd>
+        {def.affects.length === 0
+          ? t("simulation.page.research.informationalOnly")
+          : def.affects
+              .map((m) => t(`simulation.page.research.modules.${m}`))
+              .join(", ")}
+      </dd>
+    </dl>
+  );
+}
+
+function AssumptionBadge({ def }: { def: ParameterDef }) {
+  const t = useTranslations();
+  return def.sourceType === "assumption" ? (
+    <span className="rounded border border-amber-300 px-1.5 py-0.5 text-xs text-amber-800 dark:border-amber-700 dark:text-amber-300">
+      {t("simulation.page.control.assumption")}
+    </span>
+  ) : null;
+}
+
+function Errors({ id, errors }: { id: string; errors: string[] }) {
+  return errors.length > 0 ? (
+    <div id={id} className="mt-1">
+      {errors.map((message) => (
+        <p
+          key={message}
+          className="text-sm font-medium text-red-700 dark:text-red-400"
+        >
+          {message}
+        </p>
+      ))}
+    </div>
+  ) : null;
+}
+
+// A choice: a segmented radio group (few options) or a native select (many).
+function ChoiceControl({
+  def,
+  value,
+  errors,
+  research,
+  onChange,
+}: Omit<ParameterControlProps, "def" | "value"> & {
+  def: ChoiceParameterDef;
+  value: string;
+}) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const base = useId();
+  const ids = {
+    label: `${base}-label`,
+    description: `${base}-description`,
+    errors: `${base}-errors`,
+  };
+  const describedBy = [ids.description, errors.length > 0 ? ids.errors : null]
+    .filter(Boolean)
+    .join(" ");
+  const name = t(paramNameKey(def.id));
+  const options = def.options
+    .map((o) => ({ id: o.id, label: optionLabel(def, o.id, t, locale) }))
+    .sort((a, b) =>
+      def.optionLabels === "country"
+        ? a.label.localeCompare(b.label, locale)
+        : 0,
+    );
+
+  const description = (
+    <p
+      id={ids.description}
+      className="mt-1 text-sm text-zinc-600 dark:text-zinc-400"
+    >
+      {t(paramDescriptionKey(def.id))}
+    </p>
+  );
+  const header = (label: ReactNode) => (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      {label}
+      <AssumptionBadge def={def} />
+    </div>
+  );
+
+  return (
+    <div className="py-3" data-parameter={def.id}>
+      {def.control === "segmented" ? (
+        <fieldset
+          className="min-w-0"
+          aria-describedby={describedBy}
+          aria-invalid={errors.length > 0 || undefined}
+        >
+          <legend className="sr-only">{name}</legend>
+          {header(
+            <span
+              id={ids.label}
+              aria-hidden="true"
+              className="font-medium text-zinc-900 dark:text-zinc-50"
+            >
+              {name}
+            </span>,
+          )}
+          {description}
+          <div className="mt-2 flex w-full overflow-hidden rounded border border-zinc-300 dark:border-zinc-700">
+            {options.map((option) => (
+              <label key={option.id} className="relative min-w-0 flex-1">
+                <input
+                  type="radio"
+                  name={base}
+                  value={option.id}
+                  checked={value === option.id}
+                  onChange={() => onChange(def.id, option.id)}
+                  className="peer sr-only"
+                />
+                <span className="flex min-h-10 cursor-pointer items-center justify-center px-2 text-center text-sm peer-checked:bg-zinc-900 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-2 peer-focus-visible:outline-blue-600 sm:min-h-0 sm:py-1.5 dark:peer-checked:bg-zinc-100 dark:peer-checked:text-zinc-900">
+                  {option.label}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : (
+        <>
+          {header(
+            <label
+              id={ids.label}
+              htmlFor={`${base}-select`}
+              className="font-medium text-zinc-900 dark:text-zinc-50"
+            >
+              {name}
+            </label>,
+          )}
+          {description}
+          <select
+            id={`${base}-select`}
+            value={value}
+            onChange={(e) => onChange(def.id, e.target.value)}
+            aria-describedby={describedBy}
+            aria-invalid={errors.length > 0 || undefined}
+            className={`${INPUT} mt-2 w-full`}
+          >
+            {options.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
+      <Errors id={ids.errors} errors={errors} />
+      {research ? <ResearchDetails def={def} /> : null}
     </div>
   );
 }

@@ -1,0 +1,535 @@
+[
+  {
+    "name": "defaults",
+    "input": {},
+    "result": {
+      "modelVersion": "0.1.0",
+      "registryVersion": "1",
+      "status": "ok",
+      "successClaim": false,
+      "population": {
+        "total": 10000000,
+        "children": 2000000,
+        "workingAge": 6500000,
+        "elderly": 1500000,
+        "sharesPercent": {
+          "children": 20,
+          "workingAge": 65,
+          "elderly": 15
+        }
+      },
+      "workforce": {
+        "requiredFte": 1000000,
+        "peopleRequired": 1176470.5882352942,
+        "annualCohort": 142857.14285714287
+      },
+      "periods": {
+        "necessaryWork": 9.735294117647058,
+        "endAge": 25.735294117647058,
+        "workFree": 44.26470588235294,
+        "freeLifeShare": 0.6323529411764706,
+        "referenceThreshold": 49,
+        "lifeCycle": [
+          {
+            "kind": "childhood",
+            "from": 0,
+            "to": 16
+          },
+          {
+            "kind": "working",
+            "from": 16,
+            "to": 25.735294117647058
+          },
+          {
+            "kind": "free",
+            "from": 25.735294117647058,
+            "to": 70
+          }
+        ]
+      },
+      "rating": "target_gs",
+      "warnings": [
+        {
+          "code": "uncalibrated_assumptions",
+          "params": {}
+        },
+        {
+          "code": "simplified_model",
+          "params": {}
+        }
+      ],
+      "assumptions": [
+        "scenario_values_not_statistics",
+        "stable_population",
+        "fte_share_is_input",
+        "education_counts_as_necessary_work"
+      ],
+      "limitations": [
+        "no_sectors",
+        "no_resources",
+        "no_finances",
+        "no_mortality",
+        "no_transition_investment",
+        "no_proof_of_feasibility"
+      ],
+      "unavailable": [
+        {
+          "id": "sector_workforce",
+          "reasonCode": "no_sector_model"
+        },
+        {
+          "id": "resource_shortages",
+          "reasonCode": "no_resource_model"
+        },
+        {
+          "id": "minimum_population",
+          "reasonCode": "no_demography_model"
+        },
+        {
+          "id": "minimum_workforce",
+          "reasonCode": "no_sector_model"
+        },
+        {
+          "id": "initial_infrastructure",
+          "reasonCode": "no_transition_model"
+        },
+        {
+          "id": "sustainability_indicators",
+          "reasonCode": "no_resource_model"
+        },
+        {
+          "id": "limiting_factors",
+          "reasonCode": "no_sensitivity_analysis"
+        }
+      ]
+    }
+  },
+  {
+    "name": "reference_case",
+    "input": {
+      "demography.population_total": 1000000,
+      "demography.life_expectancy": 70,
+      "demography.working_start_age": 16,
+      "labor.required_fte_share": 10,
+      "labor.availability": 85,
+      "labor.vocational_education_years": 1.5
+    },
+    "result": {
+      "modelVersion": "0.1.0",
+      "registryVersion": "1",
+      "status": "ok",
+      "successClaim": false,
+      "population": {
+        "total": 1000000,
+        "children": 200000,
+        "workingAge": 650000,
+        "elderly": 150000,
+        "sharesPercent": {
+          "children": 20,
+          "workingAge": 65,
+          "elderly": 15
+        }
+      },
+      "workforce": {
+        "requiredFte": 100000,
+        "peopleRequired": 117647.05882352941,
+        "annualCohort": 14285.714285714286
+      },
+      "periods": {
+        "necessaryWork": 9.735294117647058,
+        "endAge": 25.735294117647058,
+        "workFree": 44.26470588235294,
+        "freeLifeShare": 0.6323529411764706,
+        "referenceThreshold": 49,
+        "lifeCycle": [
+          {
+            "kind": "childhood",
+            "from": 0,
+            "to": 16
+          },
+          {
+            "kind": "working",
+            "from": 16,
+            "to": 25.735294117647058
+          },
+          {
+            "kind": "free",
+            "from": 25.735294117647058,
+            "to": 70
+          }
+        ]
+      },
+      "rating": "target_gs",
+      "warnings": [
+        {
+          "code": "uncalibrated_assumptions",
+          "params": {}
+        },
+        {
+          "code": "simplified_model",
+          "params": {}
+        }
+      ],
+      "assumptions": [
+        "scenario_values_not_statistics",
+        "stable_population",
+        "fte_share_is_input",
+        "education_counts_as_necessary_work"
+      ],
+      "limitations": [
+        "no_sectors",
+        "no_resources",
+        "no_finances",
+        "no_mortality",
+        "no_transition_investment",
+        "no_proof_of_feasibility"
+      ],
+      "unavailable": [
+        {
+          "id": "sector_workforce",
+          "reasonCode": "no_sector_model"
+        },
+        {
+          "id": "resource_shortages",
+          "reasonCode": "no_resource_model"
+        },
+        {
+          "id": "minimum_population",
+          "reasonCode": "no_demography_model"
+        },
+        {
+          "id": "minimum_workforce",
+          "reasonCode": "no_sector_model"
+        },
+        {
+          "id": "initial_infrastructure",
+          "reasonCode": "no_transition_model"
+        },
+        {
+          "id": "sustainability_indicators",
+          "reasonCode": "no_resource_model"
+        },
+        {
+          "id": "limiting_factors",
+          "reasonCode": "no_sensitivity_analysis"
+        }
+      ]
+    }
+  },
+  {
+    "name": "infeasible_exceeds_lifespan",
+    "input": {
+      "demography.population_total": 1000000,
+      "demography.life_expectancy": 50,
+      "demography.working_start_age": 25,
+      "labor.required_fte_share": 60,
+      "labor.availability": 50
+    },
+    "result": {
+      "modelVersion": "0.1.0",
+      "registryVersion": "1",
+      "status": "infeasible",
+      "successClaim": false,
+      "population": {
+        "total": 1000000,
+        "children": 200000,
+        "workingAge": 650000,
+        "elderly": 150000,
+        "sharesPercent": {
+          "children": 20,
+          "workingAge": 65,
+          "elderly": 15
+        }
+      },
+      "workforce": {
+        "requiredFte": 600000,
+        "peopleRequired": 1200000,
+        "annualCohort": 20000
+      },
+      "periods": {
+        "necessaryWork": 61.5,
+        "endAge": null,
+        "workFree": null,
+        "freeLifeShare": null,
+        "referenceThreshold": 40,
+        "lifeCycle": []
+      },
+      "rating": "critical",
+      "warnings": [
+        {
+          "code": "target_not_met",
+          "params": {
+            "period": 61.5,
+            "target": 10
+          }
+        },
+        {
+          "code": "infeasible_exceeds_lifespan",
+          "params": {
+            "period": 61.5,
+            "available": 25
+          }
+        },
+        {
+          "code": "uncalibrated_assumptions",
+          "params": {}
+        },
+        {
+          "code": "simplified_model",
+          "params": {}
+        }
+      ],
+      "assumptions": [
+        "scenario_values_not_statistics",
+        "stable_population",
+        "fte_share_is_input",
+        "education_counts_as_necessary_work"
+      ],
+      "limitations": [
+        "no_sectors",
+        "no_resources",
+        "no_finances",
+        "no_mortality",
+        "no_transition_investment",
+        "no_proof_of_feasibility"
+      ],
+      "unavailable": [
+        {
+          "id": "sector_workforce",
+          "reasonCode": "no_sector_model"
+        },
+        {
+          "id": "resource_shortages",
+          "reasonCode": "no_resource_model"
+        },
+        {
+          "id": "minimum_population",
+          "reasonCode": "no_demography_model"
+        },
+        {
+          "id": "minimum_workforce",
+          "reasonCode": "no_sector_model"
+        },
+        {
+          "id": "initial_infrastructure",
+          "reasonCode": "no_transition_model"
+        },
+        {
+          "id": "sustainability_indicators",
+          "reasonCode": "no_resource_model"
+        },
+        {
+          "id": "limiting_factors",
+          "reasonCode": "no_sensitivity_analysis"
+        }
+      ]
+    }
+  },
+  {
+    "name": "infeasible_no_availability",
+    "input": {
+      "labor.availability": 0
+    },
+    "result": {
+      "modelVersion": "0.1.0",
+      "registryVersion": "1",
+      "status": "infeasible",
+      "successClaim": false,
+      "population": {
+        "total": 10000000,
+        "children": 2000000,
+        "workingAge": 6500000,
+        "elderly": 1500000,
+        "sharesPercent": {
+          "children": 20,
+          "workingAge": 65,
+          "elderly": 15
+        }
+      },
+      "workforce": {
+        "requiredFte": 1000000,
+        "peopleRequired": null,
+        "annualCohort": 142857.14285714287
+      },
+      "periods": {
+        "necessaryWork": null,
+        "endAge": null,
+        "workFree": null,
+        "freeLifeShare": null,
+        "referenceThreshold": 49,
+        "lifeCycle": []
+      },
+      "rating": "critical",
+      "warnings": [
+        {
+          "code": "infeasible_no_available_workforce",
+          "params": {}
+        },
+        {
+          "code": "uncalibrated_assumptions",
+          "params": {}
+        },
+        {
+          "code": "simplified_model",
+          "params": {}
+        }
+      ],
+      "assumptions": [
+        "scenario_values_not_statistics",
+        "stable_population",
+        "fte_share_is_input",
+        "education_counts_as_necessary_work"
+      ],
+      "limitations": [
+        "no_sectors",
+        "no_resources",
+        "no_finances",
+        "no_mortality",
+        "no_transition_investment",
+        "no_proof_of_feasibility"
+      ],
+      "unavailable": [
+        {
+          "id": "sector_workforce",
+          "reasonCode": "no_sector_model"
+        },
+        {
+          "id": "resource_shortages",
+          "reasonCode": "no_resource_model"
+        },
+        {
+          "id": "minimum_population",
+          "reasonCode": "no_demography_model"
+        },
+        {
+          "id": "minimum_workforce",
+          "reasonCode": "no_sector_model"
+        },
+        {
+          "id": "initial_infrastructure",
+          "reasonCode": "no_transition_model"
+        },
+        {
+          "id": "sustainability_indicators",
+          "reasonCode": "no_resource_model"
+        },
+        {
+          "id": "limiting_factors",
+          "reasonCode": "no_sensitivity_analysis"
+        }
+      ]
+    }
+  },
+  {
+    "name": "short_period_not_a_success",
+    "input": {
+      "demography.population_total": 1000000000,
+      "labor.required_fte_share": 5,
+      "labor.availability": 100,
+      "labor.vocational_education_years": 0,
+      "demography.children_share": 33,
+      "demography.elderly_share": 17
+    },
+    "result": {
+      "modelVersion": "0.1.0",
+      "registryVersion": "1",
+      "status": "ok",
+      "successClaim": false,
+      "population": {
+        "total": 1000000000,
+        "children": 330000000,
+        "workingAge": 500000000,
+        "elderly": 170000000,
+        "sharesPercent": {
+          "children": 33,
+          "workingAge": 50,
+          "elderly": 17
+        }
+      },
+      "workforce": {
+        "requiredFte": 50000000,
+        "peopleRequired": 50000000,
+        "annualCohort": 14285714.285714285
+      },
+      "periods": {
+        "necessaryWork": 3.5,
+        "endAge": 19.5,
+        "workFree": 50.5,
+        "freeLifeShare": 0.7214285714285714,
+        "referenceThreshold": 49,
+        "lifeCycle": [
+          {
+            "kind": "childhood",
+            "from": 0,
+            "to": 16
+          },
+          {
+            "kind": "working",
+            "from": 16,
+            "to": 19.5
+          },
+          {
+            "kind": "free",
+            "from": 19.5,
+            "to": 70
+          }
+        ]
+      },
+      "rating": "beyond_target",
+      "warnings": [
+        {
+          "code": "uncalibrated_assumptions",
+          "params": {}
+        },
+        {
+          "code": "simplified_model",
+          "params": {}
+        }
+      ],
+      "assumptions": [
+        "scenario_values_not_statistics",
+        "stable_population",
+        "fte_share_is_input",
+        "education_counts_as_necessary_work"
+      ],
+      "limitations": [
+        "no_sectors",
+        "no_resources",
+        "no_finances",
+        "no_mortality",
+        "no_transition_investment",
+        "no_proof_of_feasibility"
+      ],
+      "unavailable": [
+        {
+          "id": "sector_workforce",
+          "reasonCode": "no_sector_model"
+        },
+        {
+          "id": "resource_shortages",
+          "reasonCode": "no_resource_model"
+        },
+        {
+          "id": "minimum_population",
+          "reasonCode": "no_demography_model"
+        },
+        {
+          "id": "minimum_workforce",
+          "reasonCode": "no_sector_model"
+        },
+        {
+          "id": "initial_infrastructure",
+          "reasonCode": "no_transition_model"
+        },
+        {
+          "id": "sustainability_indicators",
+          "reasonCode": "no_resource_model"
+        },
+        {
+          "id": "limiting_factors",
+          "reasonCode": "no_sensitivity_analysis"
+        }
+      ]
+    }
+  }
+]

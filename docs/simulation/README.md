@@ -1,4 +1,4 @@
-# Simulation engine and parameter registry (v0.1)
+# Simulation engine and parameter registry (v0.2)
 
 The Simulation page is a research tool for the "GS" concept: under what
 conditions can the period of necessary work be shortened while human needs are
@@ -7,9 +7,11 @@ spec 0023 (`specs/`). It has
 no UI and no database; the page (0024, see "User interface"), saving (0025)
 and comparison (0026) are built on top of it in later specs.
 
-**This model does not prove that GS is realizable.** All values are scenario
-assumptions, not statistics of any real country. A short period only says that
-the arithmetic of this simplified model closes.
+**This model does not prove that GS is realizable.** Parameter values are
+scenario assumptions; only the optional reference-country data of the sector
+workforce (spec 0031, see below) come from statistics, and they describe that
+country in its reference year. A short period only says that the arithmetic of
+this simplified model closes.
 
 ## Architecture
 
@@ -26,13 +28,17 @@ fails if that changes.
 | File                           | Role                                                        |
 | ------------------------------ | ----------------------------------------------------------- |
 | `version.ts`                   | `MODEL_VERSION`, `REGISTRY_VERSION`                         |
+| `dataset-version.ts`           | The dataset version of a result (derived, never a constant) |
+| `upgrade.ts`                   | `upgradeInput`: stored 0.1.x inputs open in manual mode     |
 | `types.ts`                     | Shared types                                                |
 | `registry.ts`                  | The 11 sections and all parameters; translation-key helpers |
 | `validation.ts`                | `resolveInput(partial)`: defaults + typed errors            |
 | `units.ts`                     | The one percent-to-fraction conversion                      |
 | `population.ts`                | Age-group counts that sum exactly to the total              |
 | `rating.ts`                    | Rating bands for the period of necessary work               |
-| `modules/workforce-balance.ts` | The only calculation module in v0.1                         |
+| `modules/workforce-balance.ts` | Period of necessary work (the v0.1 formula, unchanged)      |
+| `modules/sector-workforce.ts`  | Required workforce from a reference country's sectors       |
+| `datasets/countries.ts`        | ISO alpha-3 to alpha-2 table, localized country names       |
 | `engine.ts`                    | `runSimulation(input)`: combines modules into one result    |
 
 Flow: the caller (page or server action) calls `resolveInput(partial)`. If it
@@ -104,34 +110,134 @@ threshold from the two age parameters:
 Bands are checked top-down, so when the threshold is 40 or less the `long` band
 is empty (and lower bands are cut at the threshold).
 
-## Parameters (v0.1)
+## Sector workforce (v0.2, spec 0031)
 
-All are `assumption` / `uncalibrated`: the owner's example values, not real
-statistics.
+In `auto` mode (the default) the required workforce is **derived from a
+reference country's real sector structure** instead of one typed percentage.
+This is a **reference-based estimate** ("how many people work in each sector
+today in that country"). It is **not a forecast of needs** and **not a minimum
+workforce**, and the page says so next to the numbers.
 
-| Id                                  | Unit            | Default    | Range                       | Step | Level    |
-| ----------------------------------- | --------------- | ---------- | --------------------------- | ---- | -------- |
-| `demography.population_total`       | people          | 10 000 000 | 1 000 - 1 000 000 000 (log) | 1    | basic    |
-| `demography.life_expectancy`        | years           | 70         | 50 - 100                    | 1    | basic    |
-| `demography.working_start_age`      | years           | 16         | 16 - 25                     | 1    | basic    |
-| `demography.children_share`         | %               | 20         | 0 - 50                      | 1    | advanced |
-| `demography.elderly_share`          | %               | 15         | 0 - 50                      | 1    | advanced |
-| `labor.required_fte_share`          | % of population | 10         | 0.1 - 100                   | 0.1  | basic    |
-| `labor.availability`                | %               | 85         | 0 - 100                     | 1    | basic    |
-| `labor.vocational_education_years`  | years           | 1.5        | 0 - 5                       | 0.1  | basic    |
-| `labor.target_period_years`         | years           | 10         | 5 - 49                      | 1    | basic    |
-| `labor.upper_working_age_reference` | years           | 65         | 50 - 80                     | 1    | advanced |
+For the chosen country, with `E_s` the employment in sector `s`, `E_tot` the
+reported total employment and `r` the employment-to-population ratio (ILOSTAT,
+persons aged 15+; specs 0029 and 0030):
 
-`children_share` and `elderly_share` are informational in this version: they
-split the population into age groups (children, working age as the remainder,
-65+ with counts that sum exactly to the total) but do not change `T`.
+| Quantity                       | Formula                                                         |
+| ------------------------------ | --------------------------------------------------------------- |
+| Sector intensity per person    | `i_s = r * (E_s / E_tot)`                                       |
+| Working-age population         | `P = N * (1 - children_share)`                                  |
+| Required FTE in sector `s`     | `W_s = P * i_s * needs / productivity`                          |
+| Required workforce             | `W = sum of W_s` over sectors that have reference data          |
+| Effective required share       | `f = W / N`, fed to the unchanged formula `T = E + W / (B * a)` |
+| Capacity at the target period  | `B * a * (T* - E)`, never below 0                               |
+| Total gap to the target period | `max(0, W - capacity)`                                          |
+| Sector gap                     | total gap split in proportion to `W_s`                          |
 
-`labor.required_fte_share` is a **direct input** in v0.1. In the later "sector
-workforce" spec it becomes a value computed from needs and productivity.
+Worked example (a made-up country, thousand persons, `E_tot = 1000`, `r = 0.5`,
+sectors adding up to 950 with the other 50 unallocated; `N = 1 000 000`,
+`children_share = 20 %`, both factors 1): `P = 800 000`, `W_s = E_s * 400` (industry
+with `E_s = 300`: 120 000), `W = 380 000`, `f = 0.38`. The test in
+`tests/simulation/sector-workforce.test.ts` checks exactly this case.
+
+What `auto` does and does not mean:
+
+- **Two relative factors only.** `needs.relative_to_reference` multiplies every
+  `W_s`; `production.productivity_relative_to_reference` divides it. 1 means
+  "same as the reference country".
+- **One combined productivity factor.** Productivity, automation and AI are the
+  single factor `production.productivity_relative_to_reference`, so their effects
+  are never counted twice. Later specs add parameters that feed **this same
+  factor**; they must not add a second multiplier.
+- **`ecology` has no reference data** (it is part of ISIC section E). Its row is
+  `null` ("no reference data", never 0), it is left out of `W`, and a warning says
+  the total omits it. Sectors a country does not report are `null` the same way
+  (warning with their count).
+- **Unallocated employment** (ISIC X, not classified) is not assigned to any
+  sector; a warning gives its share.
+- **Persons employed are treated as FTE**: the data have no hours worked (warning
+  and assumption).
+- **Working age.** The scenario's working-age population is people aged 16+ by the
+  model's own definition; the ratio refers to 15+. The one-year difference is a
+  documented approximation.
+- **Gap to the target period** is shown per sector as "gap to the target period",
+  never as a forecast. Splitting it in proportion to `W_s` is a simplification and
+  is labeled as such.
+- **Reference year.** `UKR` is the default country only because it is in both
+  snapshots; its reference year is 2021, before 2022. A warning appears whenever
+  either reference year is before 2022, and the country description says so.
+- **`manual` mode** is exactly v0.1: `f = labor.required_fte_share / 100`, the
+  sector module is not run, and the same inputs give the same numbers (checked by
+  `tests/simulation/fixtures/regression-v0.1.json`, which is the old fixture kept
+  as it was).
+
+The engine result gets `workforce.bySector` (13 rows: `id`, `requiredFte | null`,
+`shareOfTotal | null`, `shortageFte | null`), `workforce.shortageFte`, `reference`
+(country, both reference years, dataset ids and versions, the dataset
+attribution texts, unallocated share) and `datasets` (the dataset versions it
+used). All are `null` / empty in `manual` mode. In `auto` mode the
+`sector_workforce` entry leaves `unavailable`; `minimum_workforce` and the others
+stay unavailable.
+
+### Compatibility with scenarios saved by model 0.1.x
+
+`upgradeInput(input, fromModelVersion)` (pure, `lib/simulation/upgrade.ts`) turns a
+stored input into form values: for model `0.1.x` it sets `labor.fte_source =
+"manual"` and fills the new parameters with their defaults, so an old scenario
+means what it meant and gives the same numbers. It is applied where a stored
+input is read (`lib/simulation-scenarios.ts`: loading, "open in simulator" from
+a share link, comparison rows, the shared view). The stored **result** is never
+recomputed silently; only the input is upgraded. The model-version notice also
+appears when the dataset versions of a stored result are not the newest bundled
+ones.
+
+## Parameters (v0.2)
+
+The v0.1 values are `assumption` / `uncalibrated`: the owner's example values, not
+real statistics. The three new numeric ones are assumptions too; the country is
+`official` (ILOSTAT data), choosing it is an assumption.
+
+| Id                                              | Unit            | Default    | Range                       | Step | Level    |
+| ----------------------------------------------- | --------------- | ---------- | --------------------------- | ---- | -------- |
+| `demography.population_total`                   | people          | 10 000 000 | 1 000 - 1 000 000 000 (log) | 1    | basic    |
+| `demography.life_expectancy`                    | years           | 70         | 50 - 100                    | 1    | basic    |
+| `demography.working_start_age`                  | years           | 16         | 16 - 25                     | 1    | basic    |
+| `demography.children_share`                     | %               | 20         | 0 - 50                      | 1    | advanced |
+| `demography.elderly_share`                      | %               | 15         | 0 - 50                      | 1    | advanced |
+| `labor.required_fte_share`                      | % of population | 10         | 0.1 - 100                   | 0.1  | basic    |
+| `labor.availability`                            | %               | 85         | 0 - 100                     | 1    | basic    |
+| `labor.vocational_education_years`              | years           | 1.5        | 0 - 5                       | 0.1  | basic    |
+| `labor.target_period_years`                     | years           | 10         | 5 - 49                      | 1    | basic    |
+| `labor.upper_working_age_reference`             | years           | 65         | 50 - 80                     | 1    | advanced |
+| `labor.fte_source`                              | choice          | `auto`     | `auto`, `manual`            |      | basic    |
+| `economy.reference_country`                     | choice (ISO-3)  | `UKR`      | `referenceCountries()`      |      | basic    |
+| `needs.relative_to_reference`                   | ratio           | 1          | 0.25 - 2                    | 0.05 | basic    |
+| `production.productivity_relative_to_reference` | ratio           | 1          | 0.5 - 10 (log)              | 0.05 | basic    |
+
+`labor.required_fte_share` depends on `labor.fte_source = manual`; the country and
+the two factors depend on `auto`. A parameter with `dependsOn` is hidden (with a
+one-line note) and ignored while its condition is false: validation does not
+report it, an invalid value in it is replaced by the default, and it does not
+affect the result or the "run again" notice.
+
+`elderly_share` is informational: it splits the population into age groups
+(children, working age as the remainder, 65+ with counts that sum exactly to the
+total) but does not change `T`. `children_share` does the same and, in `auto`
+mode, also sets the working-age population `P` of the sector module.
+
+`labor.required_fte_share` is the **direct input** of `manual` mode (v0.1
+behavior). In `auto` mode the share is derived (see "Sector workforce").
+
+A **choice** parameter (`control: "segmented"` or `"select"`) has an option id
+string as its value; its options are `options`, labels are the translation keys
+`simulation.params.<id>.options.<option>` (`optionLabels: "country"` instead
+localizes ISO-3 ids with `Intl.DisplayNames`, falling back to the dataset's
+English name). The input value type is `number | string`.
 
 Validation (`resolveInput`) reports `unknown_parameter`, `not_a_number` (also
-for `NaN` and `Infinity`), `below_min`, `above_max`, `off_step` and `conflict`,
-each with the offending ids. Cross-field rules: `children_share +
+for `NaN` and `Infinity`, and for a string given to a numeric parameter),
+`invalid_option` (a choice with an unknown option or a value that is not a
+string), `below_min`, `above_max`, `off_step` and `conflict`, each with the
+offending ids. Cross-field rules: `children_share +
 elderly_share <= 100`, `working_start_age < life_expectancy`,
 `upper_working_age_reference > working_start_age`. With the v0.1 ranges these
 rules cannot be broken without also breaking a range, so they are a guard for
@@ -139,13 +245,19 @@ future range changes.
 
 ## Assumptions and limitations
 
-Assumptions (`simulation.assumptions.*`): every value is a scenario assumption;
-the population is stable; the required FTE share is an input; vocational
-education counts as part of the period of necessary work.
+Assumptions (`simulation.assumptions.*`): parameter values are scenario
+assumptions; the population is stable; vocational education counts as part of
+the period of necessary work. `manual` adds that the required FTE share is an
+input. `auto` adds: derived from the reference country's sectors, a
+reference-based estimate and not a forecast, persons treated as FTE, the 16+/15+
+approximation, one combined productivity factor, and proportional allocation of
+the gap.
 
-Limitations (`simulation.limitations.*`): no sectors, no resources, no finances,
-no mortality before the end of life expectancy, no transition investment, and
-no proof of feasibility.
+Limitations (`simulation.limitations.*`): no resources, no finances, no
+mortality before the end of life expectancy, no transition investment, and no
+proof of feasibility. `manual` also has no sectors; `auto` has no data for
+`ecology` and applies the two factors equally to all sectors (no sector-specific
+productivity, hours worked, trade or imports).
 
 Results the task asks for but this version cannot compute are listed in
 `unavailable` with a reason code (sector workforce, resource shortages, minimum
@@ -155,11 +267,17 @@ number.
 
 ## Versioning
 
-`MODEL_VERSION` and `REGISTRY_VERSION` live in `version.ts`. Any change to a
-formula, a default or a range bumps them, and the regression fixture
+`MODEL_VERSION` (`0.2.0`) and `REGISTRY_VERSION` (`2`) live in `version.ts`. Any
+change to a formula, a default or a range bumps them, and the regression fixture
 `tests/simulation/fixtures/regression.json` is regenerated and a regression
 case added in the same PR. The fixture test fails if results change without
-the fixture changing.
+the fixture changing. `regression-v0.1.json` is the v0.1 fixture kept as it was:
+a test checks that `manual` mode reproduces it number for number.
+
+The **dataset version** is not a constant: a result lists the datasets it used
+(`result.datasets`, empty in `manual` mode) and the stored value is `datasetVersionOf(...)`
+(`lib/simulation/dataset-version.ts`): `none` when no dataset was used, otherwise
+`<id>@<version>` of every used dataset joined with `+`.
 
 ## How to add a parameter
 
@@ -171,7 +289,10 @@ the fixture changing.
    `.description` (and a unit under `simulation.units` if new) to
    `messages/uk.json` and `messages/en.json`. Descriptions are plain language
    and say the value is a scenario assumption.
-3. Add any cross-field rule to `CONFLICTS` in `validation.ts`.
+3. Add any cross-field rule to `CONFLICTS` in `validation.ts`. For a choice,
+   give `options`, `optionLabels` and the option labels under
+   `simulation.params.<id>.options.<option>`; a parameter that applies only for
+   one value of another uses `dependsOn: { id, equals }`. Neither needs UI code.
 4. Bump `REGISTRY_VERSION`, update the table above, add a regression case.
 
 ## How to add a module
@@ -202,9 +323,10 @@ How the page is built from the registry:
   no controls and no numbers.
 - Every parameter is rendered by one generic `ParameterControl` (`slider` =
   range input plus number input kept in sync; `number` = number input, with a
-  log slider when `scale: "log"`). The slider/value mapping is the pure helper
-  `lib/simulation/scale.ts`. Other control kinds throw until a parameter needs
-  them.
+  log slider when `scale: "log"`; `segmented` = radio group; `select` = native
+  select). The slider/value mapping is the pure helper `lib/simulation/scale.ts`.
+  A parameter with `dependsOn` whose condition is false is replaced by a one-line
+  note ("used only when ... is ...") and does not make the result stale.
 - Modes (Basic / Advanced / Research) filter by `level`. A parameter hidden by
   the mode keeps its value and is still used by the run. Research mode also
   shows the id, source type, calibration status and affected modules.
@@ -220,7 +342,15 @@ How a new parameter shows up: add it to the registry and add its
 parameter"). It appears in its section, in the right mode, with its range,
 unit, validation errors and research details, with no UI code change.
 
-Intentionally not shown yet: sector, resource, demography, transition and
+The results panel (also used by the shared view) shows the "Workforce by sector"
+block in `auto` mode: 13 rows (name, FTE, share bar, gap to the target period),
+`ecology` as "no reference data", total FTE and head-count as separate values,
+the reference line (country, both years, dataset versions), the ILOSTAT
+attribution and the "reference-based estimate, not a forecast" statement,
+visible without expanding. Rows stack instead of forming a wide table, so the
+page does not scroll sideways on a phone.
+
+Intentionally not shown yet: resource, demography, transition and
 monetary views, the dynamics-over-decades chart, sensitivity analysis,
 recommendations, and the other scenario templates from the task (they need
 parameters that do not exist). Unavailable results are listed with a reason and
@@ -235,8 +365,8 @@ log in and nothing else changes for them.
 **What is stored.** One `SimulationScenario` row per scenario: owner, name
 (1 to 120 characters, trimmed, duplicates allowed), the complete resolved
 `input` (registry parameter ids only), the engine `result` for it,
-`modelVersion`, `registryVersion`, `datasetVersion` (`DATASET_VERSION`,
-`"none"` while the model uses no datasets), `computedAt`, and the sharing state.
+`modelVersion`, `registryVersion`, `datasetVersion` (derived from the
+result, see "Versioning": `"none"` when no dataset was used), `computedAt`, and the sharing state.
 A user may keep at most 100 scenarios. The server computes everything: a
 client-supplied result, version or date is never read. The `input` and
 `result` columns hold the value as a JSON **string** (see
@@ -271,7 +401,10 @@ one). JSON has the keys `name`, `modelVersion`, `registryVersion`,
 `section,id,value` with `meta` rows (name and the three versions), one `input`
 row per parameter id and the headline `result` rows (status, rating, necessary
 work, end age, work-free years, free life share, FTE, people required, annual
-cohort), all with stable English ids. A scenario name that starts with `=`, `+`,
+cohort), all with stable English ids. In `auto` mode it also has the reference
+country, the total gap and a `sector_fte.<sector>` and `sector_shortage_fte.<sector>`
+row per sector (empty for a sector without reference data, never 0); string
+parameter values are written as they are. A scenario name that starts with `=`, `+`,
 `-`, `@`, a tab or a carriage return is prefixed with `'` so a spreadsheet does
 not run it as a formula. The file name is a slug of the scenario name, or
 `simulation`.
@@ -320,7 +453,14 @@ The comparison holds:
   annual cohort, rating band);
 - `deltas`: for each numeric result, the item's value minus the **baseline**
   value;
-- `versionsDiffer` and each item's `warnings`.
+- `versionsDiffer` (model, registry or dataset version strings differ) and each
+  item's `warnings`;
+- `sectors` (spec 0031): when at least one item has the sector breakdown, the
+  required FTE of each of the 13 sectors per item with deltas to the baseline;
+  `null` where an item has none (manual mode, or `ecology`). Parameter rows keep
+  the option id string for choices and carry `used` per item: a value that does
+  not apply (for example the manual percentage of an `auto` item) is shown marked
+  "not used" and never makes a row "differ".
 
 **Baseline and signs.** The baseline is the first item: the first scenario the
 user ticked (the current result, if included, is appended last). A delta is the
@@ -363,9 +503,9 @@ exporting a comparison, comparison history, comparing shared-link scenarios.
 Coefficients that describe the real world (for example employment by economic
 sector) come from **statistical datasets with a named source**, never from
 numbers invented for the model. The dataset layer holds them; no calculation
-reads a dataset yet (the sector workforce model is the next spec), so
-`DATASET_VERSION` stays `"none"`, and `MODEL_VERSION` and `REGISTRY_VERSION` are
-unchanged.
+reads a dataset until spec 0031, which adds the sector workforce
+module: from then on a result records the dataset versions it used (see
+"Versioning").
 
 **Rule.** No coefficient enters the model without either a dataset source (id,
 version, license, attribution) or an explicit **"scenario assumption"** label
@@ -406,7 +546,8 @@ plain non-negative numbers are accepted (anything else aborts the run), it is
 never evaluated or interpolated, the host is fixed, redirects and oversized
 responses are refused, and files are written only inside `data/simulation/`.
 After a refresh, review the diff, point `lib/simulation/datasets/datasets.ts` at
-the new version and, once a model reads the data, bump `DATASET_VERSION`.
+the new version. Results that used the old version keep it (and say so when
+opened); recomputing uses the newest.
 
 `verify` runs offline (and in the test suite) over **every** bundled dataset:
 checksum, schema, finite non-negative values (ratios within 0-100), reference
@@ -467,8 +608,8 @@ ratio is a national average over all sectors, not a sector-level ratio. Like the
 sector data it counts **persons employed, not full-time equivalents** and not
 hours worked.
 
-Helpers (`lib/simulation/datasets/employment-rate.ts`, pure, no model reads them
-yet, so `DATASET_VERSION` stays `"none"`):
+Helpers (`lib/simulation/datasets/employment-rate.ts`, pure; the sector workforce
+module of spec 0031 reads them):
 
 - `employmentRate(code)` returns `{ ok: true, fraction (0-1), year, source,
 flag }` or the typed `{ ok: false, error: "no_data", code }`.
@@ -526,6 +667,7 @@ do not equal the total within the tolerance.
 ## One combined effect
 
 Automation, AI, labor productivity and industrialization are not independent
-multipliers. When they arrive they must be modeled as **one combined effect**
-(a single productivity parameter or module), otherwise the same gain is counted
+multipliers. They are modeled as **one combined effect**: the single parameter
+`production.productivity_relative_to_reference` (spec 0031). Later parameters
+feed that same factor; adding a second multiplier would count the same gain
 twice.

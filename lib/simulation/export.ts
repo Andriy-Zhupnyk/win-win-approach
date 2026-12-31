@@ -2,6 +2,7 @@
 // built in the browser. No UI strings: keys and ids are stable English
 // identifiers, so no translation is involved.
 import type { SimulationResult } from "./engine";
+import { SECTOR_IDS } from "./datasets/sectors";
 import { PARAMETERS, type SimulationInput } from "./registry";
 
 export type ExportRun = {
@@ -47,6 +48,29 @@ const text = (value: number | string | null): string =>
   value === null ? "" : String(value);
 
 /**
+ * The workforce-by-sector rows of an `auto` result: the reference country and
+ * the FTE and gap to the target period of every sector. Empty in `manual`
+ * mode. A sector without reference data has an empty value, never 0.
+ */
+function sectorRows(
+  result: SimulationResult,
+): [string, string, number | string | null][] {
+  const { bySector, shortageFte } = result.workforce;
+  if (!bySector || !result.reference) return [];
+  return [
+    ["result", "reference_country", result.reference.country],
+    ["result", "shortage_fte", shortageFte],
+    ...SECTOR_IDS.flatMap((id): [string, string, number | null][] => {
+      const row = bySector.find((r) => r.id === id);
+      return [
+        ["result", `sector_fte.${id}`, row?.requiredFte ?? null],
+        ["result", `sector_shortage_fte.${id}`, row?.shortageFte ?? null],
+      ];
+    }),
+  ];
+}
+
+/**
  * CSV with header `section,id,value`: metadata, one row per registry
  * parameter, then the headline results. Numbers are written unrounded.
  */
@@ -61,7 +85,7 @@ export function toCsv(run: ExportRun): string {
     ["meta", "model_version", result.modelVersion],
     ["meta", "registry_version", result.registryVersion],
     ["meta", "dataset_version", run.datasetVersion],
-    ...PARAMETERS.map((p): [string, string, number] => [
+    ...PARAMETERS.map((p): [string, string, number | string] => [
       "input",
       p.id,
       run.input[p.id as keyof SimulationInput],
@@ -75,6 +99,7 @@ export function toCsv(run: ExportRun): string {
     ["result", "required_fte", result.workforce.requiredFte],
     ["result", "people_required", result.workforce.peopleRequired],
     ["result", "annual_cohort", result.workforce.annualCohort],
+    ...sectorRows(result),
   ];
   const lines = [
     "section,id,value",

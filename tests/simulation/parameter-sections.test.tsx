@@ -5,8 +5,14 @@ import { describe, expect, it } from "vitest";
 import { ParameterSections } from "@/components/simulation/parameter-sections";
 import type { SimulationMode } from "@/components/simulation/modes";
 import en from "@/messages/en.json";
-import { PARAMETERS, SECTIONS, defaultInput } from "@/lib/simulation/registry";
-import type { ParameterDef } from "@/lib/simulation/types";
+import {
+  PARAMETERS,
+  SECTIONS,
+  defaultInput,
+  isChoice,
+  isParameterActive,
+} from "@/lib/simulation/registry";
+import type { InputValue, ParameterDef } from "@/lib/simulation/types";
 import { renderWithIntl } from "../helpers/intl";
 
 function renderSections(
@@ -14,10 +20,12 @@ function renderSections(
   parameters: readonly ParameterDef[] = PARAMETERS,
   messages: Record<string, unknown> = en,
   errorsById: Record<string, string[]> = {},
+  overrides: Record<string, InputValue> = {},
 ) {
-  const values: Record<string, number> = {
+  const values: Record<string, InputValue> = {
     ...defaultInput(),
     ...Object.fromEntries(parameters.map((p) => [p.id, p.default])),
+    ...overrides,
   };
   return renderWithIntl(
     <ParameterSections
@@ -32,6 +40,15 @@ function renderSections(
     messages,
   );
 }
+
+/** Numeric controls shown for a level under the default values (auto mode). */
+const shownNumeric = (levels: string[]) =>
+  PARAMETERS.filter(
+    (p) =>
+      !isChoice(p) &&
+      levels.includes(p.level) &&
+      isParameterActive(p, defaultInput()),
+  ).length;
 
 const names = () =>
   screen
@@ -96,7 +113,7 @@ describe("ParameterSections", () => {
       screen.getByRole("spinbutton", { name: "Life expectancy" }),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("spinbutton")).toHaveLength(
-      PARAMETERS.filter((p) => p.level === "basic").length,
+      shownNumeric(["basic"]),
     );
     unmount();
 
@@ -105,8 +122,86 @@ describe("ParameterSections", () => {
       screen.getByRole("spinbutton", { name: "Children share" }),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("spinbutton")).toHaveLength(
-      PARAMETERS.filter((p) => p.level !== "research").length,
+      shownNumeric(["basic", "advanced"]),
     );
+  });
+
+  it("makes the needs, production and economy sections active", () => {
+    renderSections("basic");
+    for (const name of [
+      /Needs and standard/,
+      /Production, technology/,
+      /Economic structure/,
+    ]) {
+      const button = screen.getByRole("button", { name });
+      expect(button).toHaveAttribute("aria-expanded", "true");
+      expect(within(button).queryByText("Planned")).toBeNull();
+    }
+  });
+
+  it("renders the choices: a segmented source and a country select", () => {
+    renderSections("basic");
+    const source = screen.getByRole("radio", {
+      name: "From reference country",
+    });
+    expect(source).toBeChecked();
+    expect(
+      screen.getByRole("radio", { name: "Manual percentage" }),
+    ).not.toBeChecked();
+    const country = screen.getByRole("combobox", { name: "Reference country" });
+    expect(country).toHaveValue("UKR");
+    expect(
+      within(country).getByRole("option", { name: "Ukraine" }),
+    ).toBeInTheDocument();
+  });
+
+  it("hides the dependent parameters with a one-line note", () => {
+    const { unmount } = renderSections("basic");
+    // Auto: the manual percentage is replaced by its note, the factors show.
+    expect(
+      screen.queryByRole("spinbutton", {
+        name: "Required workforce (FTE share)",
+      }),
+    ).toBeNull();
+    expect(
+      document.querySelector(
+        '[data-parameter-inactive="labor.required_fte_share"]',
+      ),
+    ).toHaveTextContent(
+      "Required workforce (FTE share) is used only when “Workforce source” is “Manual percentage”.",
+    );
+    expect(
+      screen.getByRole("spinbutton", {
+        name: "Needs relative to the reference country",
+      }),
+    ).toBeInTheDocument();
+    unmount();
+
+    renderSections(
+      "basic",
+      PARAMETERS,
+      en,
+      {},
+      { "labor.fte_source": "manual" },
+    );
+    expect(
+      screen.getByRole("spinbutton", {
+        name: "Required workforce (FTE share)",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("combobox", { name: "Reference country" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("spinbutton", {
+        name: "Needs relative to the reference country",
+      }),
+    ).toBeNull();
+    expect(
+      document.querySelector(
+        '[data-parameter-inactive="economy.reference_country"]',
+      ),
+    ).not.toBeNull();
   });
 
   it("shows a parameter added to the registry with no UI change", () => {
@@ -136,9 +231,7 @@ describe("ParameterSections", () => {
       screen.getByRole("spinbutton", { name: "Extra test parameter" }),
     ).toHaveValue(3);
     expect(screen.getByText("Only in this test.")).toBeInTheDocument();
-    expect(names().length).toBe(
-      PARAMETERS.filter((p) => p.level === "basic").length + 1,
-    );
+    expect(names().length).toBe(shownNumeric(["basic"]) + 1);
   });
 
   it("keeps a section with an invalid value open", () => {

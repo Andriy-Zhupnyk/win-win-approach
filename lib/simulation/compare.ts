@@ -4,8 +4,13 @@
 // first one (the baseline) from the others. Pure TypeScript: no React, no
 // database, no clock, no randomness.
 import type { SimulationResult } from "./engine";
-import { PARAMETERS, type SimulationInput } from "./registry";
-import type { RatingBand, SimulationWarning } from "./types";
+import { SECTOR_IDS, type SectorId } from "./datasets/sectors";
+import {
+  PARAMETERS,
+  isParameterActive,
+  type SimulationInput,
+} from "./registry";
+import type { InputValue, RatingBand, SimulationWarning } from "./types";
 
 /** The most scenarios one comparison can hold; the UI shares this limit. */
 export const MAX_COMPARED_SCENARIOS = 4;
@@ -38,10 +43,24 @@ export type NumericResultId = (typeof NUMERIC_RESULT_IDS)[number];
 export type ParameterRow = {
   /** Registry parameter id. */
   id: string;
-  /** One value per item, in item order. */
-  values: number[];
-  /** True when the values are not all equal. */
+  /** One value per item, in item order (a number, or an option id). */
+  values: InputValue[];
+  /**
+   * Per item: false when the parameter does not apply to it (for example the
+   * manual percentage of an `auto` scenario). Such a value is shown but is
+   * not counted when deciding whether the row differs.
+   */
+  used: boolean[];
+  /** True when the values that are used are not all equal. */
   differs: boolean;
+};
+
+/** Required FTE of one sector per item, `null` where there is no value. */
+export type SectorRow = {
+  id: SectorId;
+  values: (number | null)[];
+  /** Item value minus the baseline value; null when either side is null. */
+  deltas: (number | null)[];
 };
 
 export type ResultRow =
@@ -61,6 +80,11 @@ export type Comparison = {
   /** Active registry parameters, in registry order. */
   parameters: ParameterRow[];
   results: ResultRow[];
+  /**
+   * The workforce by sector (spec 0031): present only when at least one item
+   * was calculated in `auto` mode; items without it show `null`.
+   */
+  sectors: SectorRow[] | null;
   /**
    * Per numeric result: item value minus the baseline (first item) value, in
    * item order. `null` when either side is `null`. A shorter period is
@@ -129,10 +153,14 @@ export function compareScenarios(
       const values = items.map(
         (item) => item.input[p.id as keyof SimulationInput],
       );
+      const used = items.map((item) => isParameterActive(p, item.input));
+      // An unused value counts as "no value" so it never makes a row differ.
+      const effective = values.map((value, i) => (used[i] ? value : null));
       return {
         id: p.id,
         values,
-        differs: values.some((value) => value !== values[0]),
+        used,
+        differs: effective.some((value) => value !== effective[0]),
       };
     },
   );
@@ -150,6 +178,24 @@ export function compareScenarios(
     ]),
   ) as Record<NumericResultId, (number | null)[]>;
 
+  const withSectors = items.some((item) => item.result.workforce.bySector);
+  const sectors: SectorRow[] | null = withSectors
+    ? SECTOR_IDS.map((id) => {
+        const values = items.map(
+          (item) =>
+            item.result.workforce.bySector?.find((row) => row.id === id)
+              ?.requiredFte ?? null,
+        );
+        return {
+          id,
+          values,
+          deltas: values.map((value) =>
+            value === null || values[0] === null ? null : value - values[0],
+          ),
+        };
+      })
+    : null;
+
   const same = (pick: (item: CompareItem) => string) =>
     items.every((item) => pick(item) === pick(items[0]));
 
@@ -166,6 +212,7 @@ export function compareScenarios(
         ...numeric,
         { id: "rating", values: items.map((item) => item.result.rating) },
       ],
+      sectors,
       deltas,
       versionsDiffer: !(
         same((item) => item.modelVersion) &&

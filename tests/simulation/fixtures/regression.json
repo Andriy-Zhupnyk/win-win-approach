@@ -1,10 +1,12 @@
 [
   {
     "name": "defaults",
-    "input": {},
+    "input": {
+      "labor.fte_source": "manual"
+    },
     "result": {
-      "modelVersion": "0.1.0",
-      "registryVersion": "1",
+      "modelVersion": "0.2.0",
+      "registryVersion": "2",
       "status": "ok",
       "successClaim": false,
       "population": {
@@ -21,8 +23,12 @@
       "workforce": {
         "requiredFte": 1000000,
         "peopleRequired": 1176470.5882352942,
-        "annualCohort": 142857.14285714287
+        "annualCohort": 142857.14285714287,
+        "bySector": null,
+        "shortageFte": null
       },
+      "reference": null,
+      "datasets": [],
       "periods": {
         "necessaryWork": 9.735294117647058,
         "endAge": 25.735294117647058,
@@ -112,11 +118,12 @@
       "demography.working_start_age": 16,
       "labor.required_fte_share": 10,
       "labor.availability": 85,
-      "labor.vocational_education_years": 1.5
+      "labor.vocational_education_years": 1.5,
+      "labor.fte_source": "manual"
     },
     "result": {
-      "modelVersion": "0.1.0",
-      "registryVersion": "1",
+      "modelVersion": "0.2.0",
+      "registryVersion": "2",
       "status": "ok",
       "successClaim": false,
       "population": {
@@ -133,8 +140,12 @@
       "workforce": {
         "requiredFte": 100000,
         "peopleRequired": 117647.05882352941,
-        "annualCohort": 14285.714285714286
+        "annualCohort": 14285.714285714286,
+        "bySector": null,
+        "shortageFte": null
       },
+      "reference": null,
+      "datasets": [],
       "periods": {
         "necessaryWork": 9.735294117647058,
         "endAge": 25.735294117647058,
@@ -223,11 +234,12 @@
       "demography.life_expectancy": 50,
       "demography.working_start_age": 25,
       "labor.required_fte_share": 60,
-      "labor.availability": 50
+      "labor.availability": 50,
+      "labor.fte_source": "manual"
     },
     "result": {
-      "modelVersion": "0.1.0",
-      "registryVersion": "1",
+      "modelVersion": "0.2.0",
+      "registryVersion": "2",
       "status": "infeasible",
       "successClaim": false,
       "population": {
@@ -244,8 +256,12 @@
       "workforce": {
         "requiredFte": 600000,
         "peopleRequired": 1200000,
-        "annualCohort": 20000
+        "annualCohort": 20000,
+        "bySector": null,
+        "shortageFte": null
       },
+      "reference": null,
+      "datasets": [],
       "periods": {
         "necessaryWork": 61.5,
         "endAge": null,
@@ -328,11 +344,12 @@
   {
     "name": "infeasible_no_availability",
     "input": {
-      "labor.availability": 0
+      "labor.availability": 0,
+      "labor.fte_source": "manual"
     },
     "result": {
-      "modelVersion": "0.1.0",
-      "registryVersion": "1",
+      "modelVersion": "0.2.0",
+      "registryVersion": "2",
       "status": "infeasible",
       "successClaim": false,
       "population": {
@@ -349,8 +366,12 @@
       "workforce": {
         "requiredFte": 1000000,
         "peopleRequired": null,
-        "annualCohort": 142857.14285714287
+        "annualCohort": 142857.14285714287,
+        "bySector": null,
+        "shortageFte": null
       },
+      "reference": null,
+      "datasets": [],
       "periods": {
         "necessaryWork": null,
         "endAge": null,
@@ -428,11 +449,12 @@
       "labor.availability": 100,
       "labor.vocational_education_years": 0,
       "demography.children_share": 33,
-      "demography.elderly_share": 17
+      "demography.elderly_share": 17,
+      "labor.fte_source": "manual"
     },
     "result": {
-      "modelVersion": "0.1.0",
-      "registryVersion": "1",
+      "modelVersion": "0.2.0",
+      "registryVersion": "2",
       "status": "ok",
       "successClaim": false,
       "population": {
@@ -449,8 +471,12 @@
       "workforce": {
         "requiredFte": 50000000,
         "peopleRequired": 50000000,
-        "annualCohort": 14285714.285714285
+        "annualCohort": 14285714.285714285,
+        "bySector": null,
+        "shortageFte": null
       },
+      "reference": null,
+      "datasets": [],
       "periods": {
         "necessaryWork": 3.5,
         "endAge": 19.5,
@@ -516,6 +542,984 @@
         {
           "id": "minimum_workforce",
           "reasonCode": "no_sector_model"
+        },
+        {
+          "id": "initial_infrastructure",
+          "reasonCode": "no_transition_model"
+        },
+        {
+          "id": "sustainability_indicators",
+          "reasonCode": "no_resource_model"
+        },
+        {
+          "id": "limiting_factors",
+          "reasonCode": "no_sensitivity_analysis"
+        }
+      ]
+    }
+  },
+  {
+    "name": "auto_defaults",
+    "input": {},
+    "result": {
+      "modelVersion": "0.2.0",
+      "registryVersion": "2",
+      "status": "ok",
+      "successClaim": false,
+      "population": {
+        "total": 10000000,
+        "children": 2000000,
+        "workingAge": 6500000,
+        "elderly": 1500000,
+        "sharesPercent": {
+          "children": 20,
+          "workingAge": 65,
+          "elderly": 15
+        }
+      },
+      "workforce": {
+        "requiredFte": 3941279.7488569855,
+        "peopleRequired": 4636799.70453763,
+        "annualCohort": 142857.14285714287,
+        "bySector": [
+          {
+            "id": "industry",
+            "requiredFte": 597443.3640195422,
+            "shareOfTotal": 0.15158613498389892,
+            "shortageFte": 440984.81755401794
+          },
+          {
+            "id": "health_care",
+            "requiredFte": 262009.97284904215,
+            "shareOfTotal": 0.06647840030259916,
+            "shortageFte": 193394.7668224309
+          },
+          {
+            "id": "agriculture",
+            "requiredFte": 556359.1294029981,
+            "shareOfTotal": 0.14116205010932006,
+            "shortageFte": 410659.72768302134
+          },
+          {
+            "id": "construction",
+            "requiredFte": 276628.0031572571,
+            "shareOfTotal": 0.07018735557593501,
+            "shortageFte": 204184.62543780988
+          },
+          {
+            "id": "education_science",
+            "requiredFte": 363727.66548215365,
+            "shareOfTotal": 0.09228669078555986,
+            "shortageFte": 268474.6167784865
+          },
+          {
+            "id": "transport",
+            "requiredFte": 283973.18290546787,
+            "shareOfTotal": 0.07205100906319152,
+            "shortageFte": 209606.24855095946
+          },
+          {
+            "id": "utilities",
+            "requiredFte": 34625.58970989595,
+            "shareOfTotal": 0.008785367169112455,
+            "shortageFte": 25557.83573891916
+          },
+          {
+            "id": "energy",
+            "requiredFte": 85240.19944474637,
+            "shareOfTotal": 0.021627543558527394,
+            "shortageFte": 62917.4848432663
+          },
+          {
+            "id": "trade_services",
+            "requiredFte": 1126286.0090271248,
+            "shareOfTotal": 0.28576657349779855,
+            "shortageFte": 831334.0813811827
+          },
+          {
+            "id": "it_communications",
+            "requiredFte": 75714.59604371758,
+            "shareOfTotal": 0.019210662746199543,
+            "shortageFte": 55886.44770924733
+          },
+          {
+            "id": "public_admin",
+            "requiredFte": 236341.14761209016,
+            "shareOfTotal": 0.059965585462597955,
+            "shortageFte": 174448.09690248015
+          },
+          {
+            "id": "culture_sport",
+            "requiredFte": 42930.88920294935,
+            "shareOfTotal": 0.010892626745259527,
+            "shortageFte": 31688.14231230648
+          },
+          {
+            "id": "ecology",
+            "requiredFte": null,
+            "shareOfTotal": null,
+            "shortageFte": null
+          }
+        ],
+        "shortageFte": 2909136.891714128
+      },
+      "reference": {
+        "country": "UKR",
+        "countryName": "Ukraine",
+        "employmentYear": 2021,
+        "rateYear": 2021,
+        "datasets": [
+          {
+            "id": "ilostat-employment-by-sector",
+            "version": "2026-12-31"
+          },
+          {
+            "id": "ilostat-employment-to-population",
+            "version": "2026-12-31"
+          }
+        ],
+        "attribution": [
+          "Source: ILOSTAT, International Labour Organization (ILO), indicator EMP_TEMP_SEX_ECO_NB_A (Employment by sex and economic activity), https://ilostat.ilo.org/data/, licensed under CC BY 4.0. Retrieved 2026-12-31 and regrouped into model sectors by Win-Win Approach. Not endorsed by the ILO.",
+          "Source: ILOSTAT, International Labour Organization (ILO), indicator EMP_DWAP_SEX_AGE_RT_A (Employment-to-population ratio by sex and age, %), https://ilostat.ilo.org/data/, licensed under CC BY 4.0. Retrieved 2026-12-31 and processed by Win-Win Approach. Not endorsed by the ILO."
+        ],
+        "unallocatedShare": 0
+      },
+      "datasets": [
+        {
+          "id": "ilostat-employment-by-sector",
+          "version": "2026-12-31"
+        },
+        {
+          "id": "ilostat-employment-to-population",
+          "version": "2026-12-31"
+        }
+      ],
+      "periods": {
+        "necessaryWork": 33.95759793176341,
+        "endAge": 49.95759793176341,
+        "workFree": 20.04240206823659,
+        "freeLifeShare": 0.28632002954623703,
+        "referenceThreshold": 49,
+        "lifeCycle": [
+          {
+            "kind": "childhood",
+            "from": 0,
+            "to": 16
+          },
+          {
+            "kind": "working",
+            "from": 16,
+            "to": 49.95759793176341
+          },
+          {
+            "kind": "free",
+            "from": 49.95759793176341,
+            "to": 70
+          }
+        ]
+      },
+      "rating": "initial",
+      "warnings": [
+        {
+          "code": "target_not_met",
+          "params": {
+            "period": 33.96,
+            "target": 10
+          }
+        },
+        {
+          "code": "reference_based_estimate",
+          "params": {}
+        },
+        {
+          "code": "persons_treated_as_fte",
+          "params": {}
+        },
+        {
+          "code": "ecology_omitted",
+          "params": {}
+        },
+        {
+          "code": "reference_year_before_2022",
+          "params": {}
+        },
+        {
+          "code": "uncalibrated_assumptions",
+          "params": {}
+        },
+        {
+          "code": "simplified_model",
+          "params": {}
+        }
+      ],
+      "assumptions": [
+        "scenario_values_not_statistics",
+        "stable_population",
+        "fte_from_reference_sectors",
+        "education_counts_as_necessary_work",
+        "reference_based_not_forecast",
+        "persons_treated_as_fte",
+        "working_age_approximation",
+        "single_productivity_factor",
+        "shortage_allocated_proportionally"
+      ],
+      "limitations": [
+        "ecology_no_reference_data",
+        "uniform_factors_all_sectors",
+        "no_resources",
+        "no_finances",
+        "no_mortality",
+        "no_transition_investment",
+        "no_proof_of_feasibility"
+      ],
+      "unavailable": [
+        {
+          "id": "resource_shortages",
+          "reasonCode": "no_resource_model"
+        },
+        {
+          "id": "minimum_population",
+          "reasonCode": "no_demography_model"
+        },
+        {
+          "id": "minimum_workforce",
+          "reasonCode": "no_minimum_model"
+        },
+        {
+          "id": "initial_infrastructure",
+          "reasonCode": "no_transition_model"
+        },
+        {
+          "id": "sustainability_indicators",
+          "reasonCode": "no_resource_model"
+        },
+        {
+          "id": "limiting_factors",
+          "reasonCode": "no_sensitivity_analysis"
+        }
+      ]
+    }
+  },
+  {
+    "name": "auto_germany_factors",
+    "input": {
+      "economy.reference_country": "DEU",
+      "needs.relative_to_reference": 1.2,
+      "production.productivity_relative_to_reference": 2,
+      "demography.population_total": 5000000
+    },
+    "result": {
+      "modelVersion": "0.2.0",
+      "registryVersion": "2",
+      "status": "ok",
+      "successClaim": false,
+      "population": {
+        "total": 5000000,
+        "children": 1000000,
+        "workingAge": 3250000,
+        "elderly": 750000,
+        "sharesPercent": {
+          "children": 20,
+          "workingAge": 65,
+          "elderly": 15
+        }
+      },
+      "workforce": {
+        "requiredFte": 1423116.6548061753,
+        "peopleRequired": 1674254.888007265,
+        "annualCohort": 71428.57142857143,
+        "bySector": [
+          {
+            "id": "industry",
+            "requiredFte": 256457.34659648658,
+            "shareOfTotal": 0.1802082392405248,
+            "shortageFte": 163457.02313128716
+          },
+          {
+            "id": "health_care",
+            "requiredFte": 212141.11201018578,
+            "shareOfTotal": 0.14906797084676016,
+            "shortageFte": 135211.3913410542
+          },
+          {
+            "id": "agriculture",
+            "requiredFte": 15551.834124950827,
+            "shareOfTotal": 0.010928010765968405,
+            "shortageFte": 9912.199997513559
+          },
+          {
+            "id": "construction",
+            "requiredFte": 90032.42392195402,
+            "shareOfTotal": 0.06326426130837194,
+            "shortageFte": 57383.546211026354
+          },
+          {
+            "id": "education_science",
+            "requiredFte": 98260.55326237304,
+            "shareOfTotal": 0.06904602860947887,
+            "shortageFte": 62627.870640695546
+          },
+          {
+            "id": "transport",
+            "requiredFte": 69006.2087789031,
+            "shareOfTotal": 0.04848949560519448,
+            "shortageFte": 43982.16551122238
+          },
+          {
+            "id": "utilities",
+            "requiredFte": 9554.761409598956,
+            "shareOfTotal": 0.006713969214913228,
+            "shortageFte": 6089.873725474094
+          },
+          {
+            "id": "energy",
+            "requiredFte": 14120.971457496442,
+            "shareOfTotal": 0.009922567773911465,
+            "shortageFte": 9000.21773131713
+          },
+          {
+            "id": "trade_services",
+            "requiredFte": 478921.3353013086,
+            "shareOfTotal": 0.3365299209196146,
+            "shortageFte": 305247.8582552932
+          },
+          {
+            "id": "it_communications",
+            "requiredFte": 56306.09840064409,
+            "shareOfTotal": 0.039565342876486,
+            "shortageFte": 35887.55538045756
+          },
+          {
+            "id": "public_admin",
+            "requiredFte": 103614.04551854637,
+            "shareOfTotal": 0.07280783705862702,
+            "shortageFte": 66040.00103650491
+          },
+          {
+            "id": "culture_sport",
+            "requiredFte": 19149.964023727378,
+            "shareOfTotal": 0.013456355780148994,
+            "shortageFte": 12205.523272900486
+          },
+          {
+            "id": "ecology",
+            "requiredFte": null,
+            "shareOfTotal": null,
+            "shortageFte": null
+          }
+        ],
+        "shortageFte": 907045.2262347466
+      },
+      "reference": {
+        "country": "DEU",
+        "countryName": "Germany",
+        "employmentYear": 2025,
+        "rateYear": 2025,
+        "datasets": [
+          {
+            "id": "ilostat-employment-by-sector",
+            "version": "2026-12-31"
+          },
+          {
+            "id": "ilostat-employment-to-population",
+            "version": "2026-12-31"
+          }
+        ],
+        "attribution": [
+          "Source: ILOSTAT, International Labour Organization (ILO), indicator EMP_TEMP_SEX_ECO_NB_A (Employment by sex and economic activity), https://ilostat.ilo.org/data/, licensed under CC BY 4.0. Retrieved 2026-12-31 and regrouped into model sectors by Win-Win Approach. Not endorsed by the ILO.",
+          "Source: ILOSTAT, International Labour Organization (ILO), indicator EMP_DWAP_SEX_AGE_RT_A (Employment-to-population ratio by sex and age, %), https://ilostat.ilo.org/data/, licensed under CC BY 4.0. Retrieved 2026-12-31 and processed by Win-Win Approach. Not endorsed by the ILO."
+        ],
+        "unallocatedShare": 0
+      },
+      "datasets": [
+        {
+          "id": "ilostat-employment-by-sector",
+          "version": "2026-12-31"
+        },
+        {
+          "id": "ilostat-employment-to-population",
+          "version": "2026-12-31"
+        }
+      ],
+      "periods": {
+        "necessaryWork": 24.93956843210171,
+        "endAge": 40.93956843210171,
+        "workFree": 29.06043156789829,
+        "freeLifeShare": 0.415149022398547,
+        "referenceThreshold": 49,
+        "lifeCycle": [
+          {
+            "kind": "childhood",
+            "from": 0,
+            "to": 16
+          },
+          {
+            "kind": "working",
+            "from": 16,
+            "to": 40.93956843210171
+          },
+          {
+            "kind": "free",
+            "from": 40.93956843210171,
+            "to": 70
+          }
+        ]
+      },
+      "rating": "intermediate",
+      "warnings": [
+        {
+          "code": "target_not_met",
+          "params": {
+            "period": 24.94,
+            "target": 10
+          }
+        },
+        {
+          "code": "reference_based_estimate",
+          "params": {}
+        },
+        {
+          "code": "persons_treated_as_fte",
+          "params": {}
+        },
+        {
+          "code": "ecology_omitted",
+          "params": {}
+        },
+        {
+          "code": "uncalibrated_assumptions",
+          "params": {}
+        },
+        {
+          "code": "simplified_model",
+          "params": {}
+        }
+      ],
+      "assumptions": [
+        "scenario_values_not_statistics",
+        "stable_population",
+        "fte_from_reference_sectors",
+        "education_counts_as_necessary_work",
+        "reference_based_not_forecast",
+        "persons_treated_as_fte",
+        "working_age_approximation",
+        "single_productivity_factor",
+        "shortage_allocated_proportionally"
+      ],
+      "limitations": [
+        "ecology_no_reference_data",
+        "uniform_factors_all_sectors",
+        "no_resources",
+        "no_finances",
+        "no_mortality",
+        "no_transition_investment",
+        "no_proof_of_feasibility"
+      ],
+      "unavailable": [
+        {
+          "id": "resource_shortages",
+          "reasonCode": "no_resource_model"
+        },
+        {
+          "id": "minimum_population",
+          "reasonCode": "no_demography_model"
+        },
+        {
+          "id": "minimum_workforce",
+          "reasonCode": "no_minimum_model"
+        },
+        {
+          "id": "initial_infrastructure",
+          "reasonCode": "no_transition_model"
+        },
+        {
+          "id": "sustainability_indicators",
+          "reasonCode": "no_resource_model"
+        },
+        {
+          "id": "limiting_factors",
+          "reasonCode": "no_sensitivity_analysis"
+        }
+      ]
+    }
+  },
+  {
+    "name": "auto_afghanistan_missing_sections",
+    "input": {
+      "economy.reference_country": "AFG",
+      "labor.target_period_years": 20
+    },
+    "result": {
+      "modelVersion": "0.2.0",
+      "registryVersion": "2",
+      "status": "ok",
+      "successClaim": false,
+      "population": {
+        "total": 10000000,
+        "children": 2000000,
+        "workingAge": 6500000,
+        "elderly": 1500000,
+        "sharesPercent": {
+          "children": 20,
+          "workingAge": 65,
+          "elderly": 15
+        }
+      },
+      "workforce": {
+        "requiredFte": 3644044.9568915796,
+        "peopleRequired": 4287111.713990094,
+        "annualCohort": 142857.14285714287,
+        "bySector": [
+          {
+            "id": "industry",
+            "requiredFte": 255112.33330824485,
+            "shareOfTotal": 0.07000800932100991,
+            "shortageFte": 97844.34094069045
+          },
+          {
+            "id": "health_care",
+            "requiredFte": 33261.56369563853,
+            "shareOfTotal": 0.009127649106725373,
+            "shortageFte": 12756.95195231617
+          },
+          {
+            "id": "agriculture",
+            "requiredFte": 1831030.268896021,
+            "shareOfTotal": 0.5024719207794612,
+            "shortageFte": 702262.9897164457
+          },
+          {
+            "id": "construction",
+            "requiredFte": 447274.45759957,
+            "shareOfTotal": 0.12274120184870091,
+            "shortageFte": 171545.11487516688
+          },
+          {
+            "id": "education_science",
+            "requiredFte": 129394.17711160946,
+            "shareOfTotal": 0.03550839208690347,
+            "shortageFte": 49627.11060210131
+          },
+          {
+            "id": "transport",
+            "requiredFte": 196257.3962956317,
+            "shareOfTotal": 0.05385701840051994,
+            "shortageFte": 75271.45138874941
+          },
+          {
+            "id": "utilities",
+            "requiredFte": 12671.839743190745,
+            "shareOfTotal": 0.003477410375858809,
+            "shortageFte": 4860.0857202793495
+          },
+          {
+            "id": "energy",
+            "requiredFte": null,
+            "shareOfTotal": null,
+            "shortageFte": null
+          },
+          {
+            "id": "trade_services",
+            "requiredFte": 511842.5458201955,
+            "shareOfTotal": 0.1404599975782967,
+            "shortageFte": 196309.1941175219
+          },
+          {
+            "id": "it_communications",
+            "requiredFte": 9409.69490358324,
+            "shareOfTotal": 0.0025822115300163143,
+            "shortageFte": 3608.9411450823054
+          },
+          {
+            "id": "public_admin",
+            "requiredFte": 217790.67951789405,
+            "shareOfTotal": 0.05976618897250722,
+            "shortageFte": 83530.20500465464
+          },
+          {
+            "id": "culture_sport",
+            "requiredFte": null,
+            "shareOfTotal": null,
+            "shortageFte": null
+          },
+          {
+            "id": "ecology",
+            "requiredFte": null,
+            "shareOfTotal": null,
+            "shortageFte": null
+          }
+        ],
+        "shortageFte": 1397616.3854630082
+      },
+      "reference": {
+        "country": "AFG",
+        "countryName": "Afghanistan",
+        "employmentYear": 2021,
+        "rateYear": 2021,
+        "datasets": [
+          {
+            "id": "ilostat-employment-by-sector",
+            "version": "2026-12-31"
+          },
+          {
+            "id": "ilostat-employment-to-population",
+            "version": "2026-12-31"
+          }
+        ],
+        "attribution": [
+          "Source: ILOSTAT, International Labour Organization (ILO), indicator EMP_TEMP_SEX_ECO_NB_A (Employment by sex and economic activity), https://ilostat.ilo.org/data/, licensed under CC BY 4.0. Retrieved 2026-12-31 and regrouped into model sectors by Win-Win Approach. Not endorsed by the ILO.",
+          "Source: ILOSTAT, International Labour Organization (ILO), indicator EMP_DWAP_SEX_AGE_RT_A (Employment-to-population ratio by sex and age, %), https://ilostat.ilo.org/data/, licensed under CC BY 4.0. Retrieved 2026-12-31 and processed by Win-Win Approach. Not endorsed by the ILO."
+        ],
+        "unallocatedShare": 0.028598703504953592
+      },
+      "datasets": [
+        {
+          "id": "ilostat-employment-by-sector",
+          "version": "2026-12-31"
+        },
+        {
+          "id": "ilostat-employment-to-population",
+          "version": "2026-12-31"
+        }
+      ],
+      "periods": {
+        "necessaryWork": 31.509781997930656,
+        "endAge": 47.50978199793066,
+        "workFree": 22.490218002069344,
+        "freeLifeShare": 0.3212888286009906,
+        "referenceThreshold": 49,
+        "lifeCycle": [
+          {
+            "kind": "childhood",
+            "from": 0,
+            "to": 16
+          },
+          {
+            "kind": "working",
+            "from": 16,
+            "to": 47.50978199793066
+          },
+          {
+            "kind": "free",
+            "from": 47.50978199793066,
+            "to": 70
+          }
+        ]
+      },
+      "rating": "initial",
+      "warnings": [
+        {
+          "code": "target_not_met",
+          "params": {
+            "period": 31.51,
+            "target": 20
+          }
+        },
+        {
+          "code": "reference_based_estimate",
+          "params": {}
+        },
+        {
+          "code": "persons_treated_as_fte",
+          "params": {}
+        },
+        {
+          "code": "ecology_omitted",
+          "params": {}
+        },
+        {
+          "code": "sectors_missing_in_reference",
+          "params": {
+            "count": 2
+          }
+        },
+        {
+          "code": "unallocated_omitted",
+          "params": {
+            "share": 2.86
+          }
+        },
+        {
+          "code": "reference_year_before_2022",
+          "params": {}
+        },
+        {
+          "code": "uncalibrated_assumptions",
+          "params": {}
+        },
+        {
+          "code": "simplified_model",
+          "params": {}
+        }
+      ],
+      "assumptions": [
+        "scenario_values_not_statistics",
+        "stable_population",
+        "fte_from_reference_sectors",
+        "education_counts_as_necessary_work",
+        "reference_based_not_forecast",
+        "persons_treated_as_fte",
+        "working_age_approximation",
+        "single_productivity_factor",
+        "shortage_allocated_proportionally"
+      ],
+      "limitations": [
+        "ecology_no_reference_data",
+        "uniform_factors_all_sectors",
+        "no_resources",
+        "no_finances",
+        "no_mortality",
+        "no_transition_investment",
+        "no_proof_of_feasibility"
+      ],
+      "unavailable": [
+        {
+          "id": "resource_shortages",
+          "reasonCode": "no_resource_model"
+        },
+        {
+          "id": "minimum_population",
+          "reasonCode": "no_demography_model"
+        },
+        {
+          "id": "minimum_workforce",
+          "reasonCode": "no_minimum_model"
+        },
+        {
+          "id": "initial_infrastructure",
+          "reasonCode": "no_transition_model"
+        },
+        {
+          "id": "sustainability_indicators",
+          "reasonCode": "no_resource_model"
+        },
+        {
+          "id": "limiting_factors",
+          "reasonCode": "no_sensitivity_analysis"
+        }
+      ]
+    }
+  },
+  {
+    "name": "auto_infeasible_exceeds_lifespan",
+    "input": {
+      "needs.relative_to_reference": 2,
+      "production.productivity_relative_to_reference": 0.5
+    },
+    "result": {
+      "modelVersion": "0.2.0",
+      "registryVersion": "2",
+      "status": "infeasible",
+      "successClaim": false,
+      "population": {
+        "total": 10000000,
+        "children": 2000000,
+        "workingAge": 6500000,
+        "elderly": 1500000,
+        "sharesPercent": {
+          "children": 20,
+          "workingAge": 65,
+          "elderly": 15
+        }
+      },
+      "workforce": {
+        "requiredFte": 15765118.995427942,
+        "peopleRequired": 18547198.81815052,
+        "annualCohort": 142857.14285714287,
+        "bySector": [
+          {
+            "id": "industry",
+            "requiredFte": 2389773.456078169,
+            "shareOfTotal": 0.15158613498389892,
+            "shortageFte": 2233314.909612645
+          },
+          {
+            "id": "health_care",
+            "requiredFte": 1048039.8913961686,
+            "shareOfTotal": 0.06647840030259916,
+            "shortageFte": 979424.6853695574
+          },
+          {
+            "id": "agriculture",
+            "requiredFte": 2225436.5176119925,
+            "shareOfTotal": 0.14116205010932006,
+            "shortageFte": 2079737.1158920159
+          },
+          {
+            "id": "construction",
+            "requiredFte": 1106512.0126290284,
+            "shareOfTotal": 0.07018735557593501,
+            "shortageFte": 1034068.6349095813
+          },
+          {
+            "id": "education_science",
+            "requiredFte": 1454910.6619286146,
+            "shareOfTotal": 0.09228669078555986,
+            "shortageFte": 1359657.6132249476
+          },
+          {
+            "id": "transport",
+            "requiredFte": 1135892.7316218715,
+            "shareOfTotal": 0.07205100906319152,
+            "shortageFte": 1061525.7972673632
+          },
+          {
+            "id": "utilities",
+            "requiredFte": 138502.3588395838,
+            "shareOfTotal": 0.008785367169112455,
+            "shortageFte": 129434.60486860701
+          },
+          {
+            "id": "energy",
+            "requiredFte": 340960.79777898546,
+            "shareOfTotal": 0.021627543558527394,
+            "shortageFte": 318638.0831775054
+          },
+          {
+            "id": "trade_services",
+            "requiredFte": 4505144.036108499,
+            "shareOfTotal": 0.28576657349779855,
+            "shortageFte": 4210192.108462557
+          },
+          {
+            "id": "it_communications",
+            "requiredFte": 302858.3841748703,
+            "shareOfTotal": 0.019210662746199543,
+            "shortageFte": 283030.23584040016
+          },
+          {
+            "id": "public_admin",
+            "requiredFte": 945364.5904483607,
+            "shareOfTotal": 0.059965585462597955,
+            "shortageFte": 883471.5397387507
+          },
+          {
+            "id": "culture_sport",
+            "requiredFte": 171723.5568117974,
+            "shareOfTotal": 0.010892626745259527,
+            "shortageFte": 160480.80992115455
+          },
+          {
+            "id": "ecology",
+            "requiredFte": null,
+            "shareOfTotal": null,
+            "shortageFte": null
+          }
+        ],
+        "shortageFte": 14732976.138285086
+      },
+      "reference": {
+        "country": "UKR",
+        "countryName": "Ukraine",
+        "employmentYear": 2021,
+        "rateYear": 2021,
+        "datasets": [
+          {
+            "id": "ilostat-employment-by-sector",
+            "version": "2026-12-31"
+          },
+          {
+            "id": "ilostat-employment-to-population",
+            "version": "2026-12-31"
+          }
+        ],
+        "attribution": [
+          "Source: ILOSTAT, International Labour Organization (ILO), indicator EMP_TEMP_SEX_ECO_NB_A (Employment by sex and economic activity), https://ilostat.ilo.org/data/, licensed under CC BY 4.0. Retrieved 2026-12-31 and regrouped into model sectors by Win-Win Approach. Not endorsed by the ILO.",
+          "Source: ILOSTAT, International Labour Organization (ILO), indicator EMP_DWAP_SEX_AGE_RT_A (Employment-to-population ratio by sex and age, %), https://ilostat.ilo.org/data/, licensed under CC BY 4.0. Retrieved 2026-12-31 and processed by Win-Win Approach. Not endorsed by the ILO."
+        ],
+        "unallocatedShare": 0
+      },
+      "datasets": [
+        {
+          "id": "ilostat-employment-by-sector",
+          "version": "2026-12-31"
+        },
+        {
+          "id": "ilostat-employment-to-population",
+          "version": "2026-12-31"
+        }
+      ],
+      "periods": {
+        "necessaryWork": 131.33039172705364,
+        "endAge": null,
+        "workFree": null,
+        "freeLifeShare": null,
+        "referenceThreshold": 49,
+        "lifeCycle": []
+      },
+      "rating": "critical",
+      "warnings": [
+        {
+          "code": "target_not_met",
+          "params": {
+            "period": 131.33,
+            "target": 10
+          }
+        },
+        {
+          "code": "infeasible_exceeds_lifespan",
+          "params": {
+            "period": 131.33,
+            "available": 54
+          }
+        },
+        {
+          "code": "reference_based_estimate",
+          "params": {}
+        },
+        {
+          "code": "persons_treated_as_fte",
+          "params": {}
+        },
+        {
+          "code": "ecology_omitted",
+          "params": {}
+        },
+        {
+          "code": "reference_year_before_2022",
+          "params": {}
+        },
+        {
+          "code": "uncalibrated_assumptions",
+          "params": {}
+        },
+        {
+          "code": "simplified_model",
+          "params": {}
+        }
+      ],
+      "assumptions": [
+        "scenario_values_not_statistics",
+        "stable_population",
+        "fte_from_reference_sectors",
+        "education_counts_as_necessary_work",
+        "reference_based_not_forecast",
+        "persons_treated_as_fte",
+        "working_age_approximation",
+        "single_productivity_factor",
+        "shortage_allocated_proportionally"
+      ],
+      "limitations": [
+        "ecology_no_reference_data",
+        "uniform_factors_all_sectors",
+        "no_resources",
+        "no_finances",
+        "no_mortality",
+        "no_transition_investment",
+        "no_proof_of_feasibility"
+      ],
+      "unavailable": [
+        {
+          "id": "resource_shortages",
+          "reasonCode": "no_resource_model"
+        },
+        {
+          "id": "minimum_population",
+          "reasonCode": "no_demography_model"
+        },
+        {
+          "id": "minimum_workforce",
+          "reasonCode": "no_minimum_model"
         },
         {
           "id": "initial_infrastructure",

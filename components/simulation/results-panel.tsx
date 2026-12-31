@@ -4,6 +4,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { LifeCycleBar } from "@/components/simulation/life-cycle-bar";
 import { PopulationSplitBar } from "@/components/simulation/age-structure";
+import { SectorWorkforceBlock } from "@/components/simulation/sector-workforce";
 import type { SimulationResult } from "@/lib/simulation/engine";
 import type { RatingBand, WarningCode } from "@/lib/simulation/types";
 
@@ -203,6 +204,8 @@ export function ResultsPanel({
           </Metric>
         </dl>
       </section>
+
+      <SectorWorkforceBlock result={result} />
 
       {feasible && periods.lifeCycle.length > 0 ? (
         <section data-testid="life-cycle">

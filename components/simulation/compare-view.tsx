@@ -1,17 +1,19 @@
 "use client";
 
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   LifeCycleBar,
   LifeCycleLegend,
 } from "@/components/simulation/life-cycle-bar";
+import { valueText } from "@/components/simulation/param-display";
 import {
   compareScenarios,
   type CompareItem,
   type NumericResultId,
 } from "@/lib/simulation/compare";
-import { getParameter, paramNameKey, unitKey } from "@/lib/simulation/registry";
+import { sectorTranslationKey } from "@/lib/simulation/datasets/sectors";
+import { getParameter, paramNameKey } from "@/lib/simulation/registry";
 import type { WarningCode } from "@/lib/simulation/types";
 
 // The comparison (spec 0026): the first item is the baseline, every other
@@ -63,6 +65,7 @@ export function ComparisonView({
   // Registry key helpers return full keys, so they need the root translator.
   const root = useTranslations();
   const format = useFormatter();
+  const locale = useLocale();
   const id = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [onlyDiffering, setOnlyDiffering] = useState(true);
@@ -160,9 +163,13 @@ export function ComparisonView({
   const axisMax = Math.max(
     ...items.map((item) => item.input["demography.life_expectancy"]),
   );
-  const unitOf = (paramId: string) => {
-    const unit = getParameter(paramId)?.unit;
-    return unit ? root(unitKey(unit)) : "";
+  const paramText = (paramId: string, value: number | string) => {
+    const def = getParameter(paramId);
+    return def
+      ? valueText(def, value, root, locale, (n) =>
+          format.number(n, { maximumFractionDigits: 2 }),
+        )
+      : String(value);
   };
 
   return (
@@ -257,8 +264,12 @@ export function ComparisonView({
                     </th>
                     {row.values.map((value, index) => (
                       <td key={comparison.items[index].key} className={CELL}>
-                        {format.number(value, { maximumFractionDigits: 2 })}{" "}
-                        {unitOf(row.id)}
+                        {paramText(row.id, value)}
+                        {row.used[index] ? null : (
+                          <span className="ml-2 text-xs text-zinc-500 dark:text-zinc-400">
+                            ({t("page.compare.notUsed")})
+                          </span>
+                        )}
                       </td>
                     ))}
                   </tr>
@@ -328,6 +339,50 @@ export function ComparisonView({
               );
             })}
 
+            {comparison.sectors ? (
+              <>
+                <tr>
+                  <th scope="colgroup" colSpan={count + 1} className={GROUP}>
+                    {t("page.compare.sectorsGroup")}
+                  </th>
+                </tr>
+                {comparison.sectors.map((row) => (
+                  <tr
+                    key={row.id}
+                    className={ROW}
+                    data-testid="compare-sector"
+                    data-sector={row.id}
+                  >
+                    <th scope="row" className={`${CELL} text-left font-normal`}>
+                      {root(sectorTranslationKey(row.id))}
+                    </th>
+                    {row.values.map((value, index) => {
+                      const delta = row.deltas[index];
+                      return (
+                        <td key={comparison.items[index].key} className={CELL}>
+                          <span className="font-medium">
+                            {value !== null
+                              ? amount("fte", value, false)
+                              : items[index].result.workforce.bySector
+                                ? t("page.sector.noData")
+                                : t("page.compare.manualNoSectors")}
+                          </span>
+                          {index > 0 && delta !== null ? (
+                            <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
+                              {t("page.compare.deltaLabel")}:{" "}
+                              <span className="font-medium">
+                                {signed("fte", delta)}
+                              </span>
+                            </p>
+                          ) : null}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </>
+            ) : null}
+
             <tr className={ROW}>
               <th scope="row" className={`${CELL} text-left font-normal`}>
                 {t("page.compare.lifeCycleRow")}
@@ -393,7 +448,10 @@ export function ComparisonView({
                   {t("page.compare.versionsRow")}
                 </th>
                 {items.map((item) => (
-                  <td key={item.key} className={`${CELL} text-xs`}>
+                  <td
+                    key={item.key}
+                    className={`${CELL} text-xs [overflow-wrap:anywhere]`}
+                  >
                     {t("page.compare.versions", {
                       model: item.modelVersion,
                       registry: item.registryVersion,

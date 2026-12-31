@@ -135,3 +135,9 @@ export type GetEmploymentBySectorResult =
   ({ ok: true } & EmploymentBySectorDataset) | DatasetNotFound;
 export type GetEmploymentRateResult =
   ({ ok: true } & EmploymentRateDataset) | DatasetNotFound;
+
+/** A dataset version a result was calculated with (spec 0031). */
+export interface DatasetRef {
+  id: string;
+  version: string;
+}

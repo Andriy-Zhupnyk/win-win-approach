@@ -16,6 +16,8 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { SimulationResult } from "@/lib/simulation/engine";
 import type { SimulationInput } from "@/lib/simulation/registry";
+import { upgradeInput } from "@/lib/simulation/upgrade";
+import type { InputValue } from "@/lib/simulation/types";
 
 export type ScenarioSummary = {
   id: string;
@@ -103,10 +105,22 @@ function toSummary(row: SummaryRow): ScenarioSummary {
   };
 }
 
+/**
+ * A stored input as form values (spec 0031): a scenario saved with model 0.1.x
+ * opens in `manual` mode with the new parameters at their defaults. Only the
+ * input is upgraded; the stored result is never recalculated.
+ */
+function readInput(value: Prisma.JsonValue, modelVersion: string) {
+  return upgradeInput(
+    decodeJson<Record<string, InputValue>>(value),
+    modelVersion,
+  );
+}
+
 function toStored(row: FullRow): StoredScenario {
   return {
     ...toSummary(row),
-    input: decodeJson<SimulationInput>(row.input),
+    input: readInput(row.input, row.modelVersion),
     result: decodeJson<SimulationResult>(row.result),
     modelVersion: row.modelVersion,
     registryVersion: row.registryVersion,
@@ -270,7 +284,7 @@ export async function getSharedScenario(
     modelVersion: row.modelVersion,
     registryVersion: row.registryVersion,
     datasetVersion: row.datasetVersion,
-    input: decodeJson<SimulationInput>(row.input),
+    input: readInput(row.input, row.modelVersion),
     result: decodeJson<SimulationResult>(row.result),
   };
 }

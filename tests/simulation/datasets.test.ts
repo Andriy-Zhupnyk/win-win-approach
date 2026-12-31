@@ -8,7 +8,9 @@ import { describe, expect, it } from "vitest";
 import { getDataset, listDatasets } from "@/lib/simulation/datasets/datasets";
 import { sectorEmployment } from "@/lib/simulation/datasets/employment";
 import { ISIC_SECTIONS } from "@/lib/simulation/datasets/types";
-import { DATASET_VERSION } from "@/lib/simulation/version";
+import { datasetVersionOf } from "@/lib/simulation/dataset-version";
+import { runSimulation } from "@/lib/simulation/engine";
+import { defaultInput } from "@/lib/simulation/registry";
 
 const repo = path.resolve(import.meta.dirname, "../..");
 const dataDir = path.join(repo, "data/simulation/ilostat-employment-by-sector");
@@ -43,8 +45,16 @@ describe("dataset registry", () => {
     expect(listDatasets().length).toBeGreaterThanOrEqual(1);
   });
 
-  it("does not change DATASET_VERSION: no module reads a dataset yet", () => {
-    expect(DATASET_VERSION).toBe("none");
+  it("is read by the sector module: a result carries this dataset's version", () => {
+    if (!result.ok) throw new Error("dataset missing");
+    const used = runSimulation(defaultInput()).datasets;
+    expect(used).toContainEqual({
+      id: ID,
+      version: result.manifest.version,
+    });
+    expect(datasetVersionOf(used)).toContain(
+      `${ID}@${result.manifest.version}`,
+    );
   });
 });
 

@@ -1,15 +1,17 @@
 // Spec 0024 — slider position <-> value mapping.
 import { describe, expect, it } from "vitest";
-import { PARAMETERS, getParameter } from "@/lib/simulation/registry";
+import { PARAMETERS, getParameter, isChoice } from "@/lib/simulation/registry";
+import type { NumericParameterDef } from "@/lib/simulation/types";
 import {
   positionToValue,
   snapToStep,
   valueToPosition,
 } from "@/lib/simulation/scale";
 
-const population = getParameter("demography.population_total")!;
-const life = getParameter("demography.life_expectancy")!;
-const fte = getParameter("labor.required_fte_share")!;
+const numeric = (id: string) => getParameter(id) as NumericParameterDef;
+const population = numeric("demography.population_total");
+const life = numeric("demography.life_expectancy");
+const fte = numeric("labor.required_fte_share");
 
 describe("linear scale", () => {
   it("maps the ends and the middle", () => {
@@ -77,15 +79,16 @@ describe("log scale", () => {
   });
 });
 
-describe("every registry parameter", () => {
-  it.each(PARAMETERS.map((p) => [p.id, p] as const))(
-    "%s: default round-trips and ends hit min and max",
-    (_id, def) => {
-      expect(positionToValue(def, valueToPosition(def, def.default))).toBe(
-        def.default,
-      );
-      expect(positionToValue(def, 0)).toBe(def.min);
-      expect(snapToStep(def, def.max)).toBe(def.max);
-    },
-  );
+describe("every numeric registry parameter", () => {
+  it.each(
+    PARAMETERS.filter((p): p is NumericParameterDef => !isChoice(p)).map(
+      (p) => [p.id, p] as const,
+    ),
+  )("%s: default round-trips and ends hit min and max", (_id, def) => {
+    expect(positionToValue(def, valueToPosition(def, def.default))).toBe(
+      def.default,
+    );
+    expect(positionToValue(def, 0)).toBe(def.min);
+    expect(snapToStep(def, def.max)).toBe(def.max);
+  });
 });

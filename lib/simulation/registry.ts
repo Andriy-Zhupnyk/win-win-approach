@@ -7,16 +7,23 @@
 // A control that changes nothing must not exist: a parameter is added only
 // together with a module that reads it, or flagged informational (`affects: []`)
 // on purpose. Sections without a calculation are `planned` and stay empty.
-import type { ParameterDef, SectionDef, SectionId } from "./types";
+import { referenceCountries } from "./datasets/employment-rate";
+import type {
+  ChoiceParameterDef,
+  InputValue,
+  ParameterDef,
+  SectionDef,
+  SectionId,
+} from "./types";
 
 /** The 11 configuration sections from the task, in display order. */
 export const SECTIONS: readonly SectionDef[] = [
   { id: "demography", status: "active" },
   { id: "natural_resources", status: "planned" },
-  { id: "needs", status: "planned" },
+  { id: "needs", status: "active" },
   { id: "distribution", status: "planned" },
-  { id: "production", status: "planned" },
-  { id: "economy", status: "planned" },
+  { id: "production", status: "active" },
+  { id: "economy", status: "active" },
   { id: "labor", status: "active" },
   { id: "governance", status: "planned" },
   { id: "climate", status: "planned" },
@@ -32,6 +39,20 @@ const V01 = {
   active: true,
 } as const;
 
+// Shared by the v0.2 parameters: assumptions of this model version.
+const V02 = {
+  sourceType: "assumption",
+  calibrationStatus: "uncalibrated",
+  active: true,
+  level: "basic",
+} as const;
+
+/** The countries present in both ILOSTAT snapshots, as choice options. */
+const COUNTRY_OPTIONS = referenceCountries().map((c) => ({
+  id: c.code,
+  fallbackLabel: c.name,
+}));
+
 const DEFINITIONS = [
   {
     ...V01,
@@ -45,7 +66,7 @@ const DEFINITIONS = [
     max: 1_000_000_000,
     step: 1,
     level: "basic",
-    affects: ["workforce_balance"],
+    affects: ["workforce_balance", "sector_workforce"],
   },
   {
     ...V01,
@@ -84,7 +105,7 @@ const DEFINITIONS = [
     max: 50,
     step: 1,
     level: "advanced",
-    affects: [],
+    affects: ["sector_workforce"],
   },
   {
     ...V01,
@@ -100,6 +121,16 @@ const DEFINITIONS = [
     affects: [],
   },
   {
+    ...V02,
+    id: "labor.fte_source",
+    section: "labor",
+    control: "segmented",
+    default: "auto",
+    options: [{ id: "auto" }, { id: "manual" }],
+    optionLabels: "keys",
+    affects: ["workforce_balance", "sector_workforce"],
+  },
+  {
     ...V01,
     id: "labor.required_fte_share",
     section: "labor",
@@ -111,6 +142,7 @@ const DEFINITIONS = [
     step: 0.1,
     level: "basic",
     affects: ["workforce_balance"],
+    dependsOn: { id: "labor.fte_source", equals: "manual" },
   },
   {
     ...V01,
@@ -123,7 +155,7 @@ const DEFINITIONS = [
     max: 100,
     step: 1,
     level: "basic",
-    affects: ["workforce_balance"],
+    affects: ["workforce_balance", "sector_workforce"],
   },
   {
     ...V01,
@@ -136,7 +168,7 @@ const DEFINITIONS = [
     max: 5,
     step: 0.1,
     level: "basic",
-    affects: ["workforce_balance"],
+    affects: ["workforce_balance", "sector_workforce"],
   },
   {
     ...V01,
@@ -149,7 +181,7 @@ const DEFINITIONS = [
     max: 49,
     step: 1,
     level: "basic",
-    affects: ["workforce_balance"],
+    affects: ["workforce_balance", "sector_workforce"],
   },
   {
     ...V01,
@@ -164,15 +196,87 @@ const DEFINITIONS = [
     level: "advanced",
     affects: ["workforce_balance"],
   },
+  {
+    ...V02,
+    // The data are official (ILOSTAT); choosing the country is an assumption.
+    sourceType: "official",
+    calibrationStatus: "calibrated",
+    id: "economy.reference_country",
+    section: "economy",
+    control: "select",
+    default: "UKR",
+    options: COUNTRY_OPTIONS,
+    optionLabels: "country",
+    affects: ["sector_workforce"],
+    dependsOn: { id: "labor.fte_source", equals: "auto" },
+  },
+  {
+    ...V02,
+    id: "needs.relative_to_reference",
+    section: "needs",
+    control: "slider",
+    scale: "linear",
+    unit: "ratio",
+    default: 1,
+    min: 0.25,
+    max: 2,
+    step: 0.05,
+    affects: ["sector_workforce"],
+    dependsOn: { id: "labor.fte_source", equals: "auto" },
+  },
+  {
+    ...V02,
+    // One combined factor for productivity, automation and AI, so their
+    // effects are never counted twice (spec 0031).
+    id: "production.productivity_relative_to_reference",
+    section: "production",
+    control: "slider",
+    scale: "log",
+    unit: "ratio",
+    default: 1,
+    min: 0.5,
+    max: 10,
+    step: 0.05,
+    affects: ["sector_workforce"],
+    dependsOn: { id: "labor.fte_source", equals: "auto" },
+  },
 ] as const satisfies readonly ParameterDef[];
 
 /** Every parameter id, as a union (drives the typed simulation input). */
 export type ParamId = (typeof DEFINITIONS)[number]["id"];
 
-/** A complete, validated input: one number per registered parameter. */
-export type SimulationInput = Record<ParamId, number>;
+/**
+ * A complete, validated input: one value per registered parameter, a number
+ * for numeric parameters and an option id (string) for choices.
+ */
+export type SimulationInput = {
+  [I in ParamId]: Extract<
+    (typeof DEFINITIONS)[number],
+    { id: I }
+  >["default"] extends string
+    ? string
+    : number;
+};
 
 export const PARAMETERS: readonly ParameterDef[] = DEFINITIONS;
+
+export function isChoice(def: ParameterDef): def is ChoiceParameterDef {
+  return def.control === "segmented" || def.control === "select";
+}
+
+/**
+ * False when the parameter depends on another one that currently has a
+ * different value: it is then hidden and does not affect the result.
+ */
+export function isParameterActive(
+  def: ParameterDef,
+  values: Readonly<Record<string, InputValue | undefined>>,
+): boolean {
+  if (!def.dependsOn) return true;
+  const other =
+    values[def.dependsOn.id] ?? getParameter(def.dependsOn.id)?.default;
+  return other === def.dependsOn.equals;
+}
 
 export function getParameter(id: string): ParameterDef | undefined {
   return PARAMETERS.find((p) => p.id === id);
@@ -198,6 +302,10 @@ export function paramKeyBase(id: string): string {
 export const paramNameKey = (id: string) => `${paramKeyBase(id)}.name`;
 export const paramDescriptionKey = (id: string) =>
   `${paramKeyBase(id)}.description`;
+
+/** Key of one option of a choice parameter. */
+export const optionKey = (id: string, optionId: string) =>
+  `${paramKeyBase(id)}.options.${optionId}`;
 
 export const sectionKeyBase = (id: SectionId) => `simulation.sections.${id}`;
 export const unitKey = (unit: string) => `simulation.units.${unit}`;

@@ -1,4 +1,4 @@
-// Spec 0023 — engine: determinism, population sums, infeasible results,
+// Specs 0023, 0031 — engine (manual mode = the v0.1 behavior): determinism, population sums, infeasible results,
 // warnings, unavailable results, rating bands, regression fixture and a purity
 // scan of lib/simulation/.
 import fs from "node:fs";
@@ -12,12 +12,20 @@ import type { RatingBand } from "@/lib/simulation/types";
 import { resolveInput } from "@/lib/simulation/validation";
 import { MODEL_VERSION, REGISTRY_VERSION } from "@/lib/simulation/version";
 import regression from "./fixtures/regression.json";
+import regressionV01 from "./fixtures/regression-v0.1.json";
 
+// Most cases check the v0.1 arithmetic, so they run in `manual` mode (the
+// default of the registry is `auto`; see sector-workforce.test.ts).
 function run(overrides: Partial<SimulationInput> = {}): SimulationResult {
-  return runSimulation({ ...defaultInput(), ...overrides });
+  return runSimulation({
+    ...defaultInput(),
+    "labor.fte_source": "manual",
+    ...overrides,
+  });
 }
 
 const REFERENCE: Partial<SimulationInput> = {
+  "labor.fte_source": "manual",
   "demography.population_total": 1_000_000,
   "demography.life_expectancy": 70,
   "demography.working_start_age": 16,
@@ -362,11 +370,45 @@ describe("rating bands", () => {
 
 describe("regression fixture", () => {
   it("has the model version it was generated with", () => {
+    expect(MODEL_VERSION).toBe("0.2.0");
+    expect(REGISTRY_VERSION).toBe("2");
     for (const entry of regression) {
       expect(entry.result.modelVersion).toBe(MODEL_VERSION);
       expect(entry.result.registryVersion).toBe(REGISTRY_VERSION);
     }
   });
+
+  // The v0.1 fixtures are kept as they were. In manual mode the same inputs
+  // must give the same numbers: only the versions and the new, empty fields
+  // (sector rows, reference, datasets) differ.
+  it.each(regressionV01.map((entry) => [entry.name, entry] as const))(
+    "manual mode reproduces the v0.1 result of %s",
+    (_name, entry) => {
+      const resolved = resolveInput({
+        ...entry.input,
+        "labor.fte_source": "manual",
+      });
+      expect(resolved.ok).toBe(true);
+      if (!resolved.ok) return;
+      const actual = JSON.parse(JSON.stringify(runSimulation(resolved.input)));
+      expect(actual.modelVersion).toBe("0.2.0");
+      expect(entry.result.modelVersion).toBe("0.1.0");
+      // The new fields are empty in manual mode.
+      expect(actual.workforce.bySector).toBeNull();
+      expect(actual.workforce.shortageFte).toBeNull();
+      expect(actual.reference).toBeNull();
+      expect(actual.datasets).toEqual([]);
+      // Everything else is exactly the v0.1 result.
+      for (const key of ["bySector", "shortageFte"])
+        delete actual.workforce[key];
+      for (const key of ["modelVersion", "registryVersion"]) {
+        delete actual[key];
+        delete (entry.result as Record<string, unknown>)[key];
+      }
+      for (const key of ["reference", "datasets"]) delete actual[key];
+      expect(actual).toEqual(entry.result);
+    },
+  );
 
   // A changed formula, default or range must change MODEL_VERSION or
   // REGISTRY_VERSION and regenerate tests/simulation/fixtures/regression.json
