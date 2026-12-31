@@ -1,6 +1,6 @@
 # 0027 — ESLint zero warnings, enforced
 
-**Status:** Active
+**Status:** Done (merged in #29)
 **Depends on:** 0001
 
 ## Context / why
