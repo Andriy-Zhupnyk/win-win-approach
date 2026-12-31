@@ -1,0 +1,22 @@
+{
+  "tolerance": { "absolute": 0.05, "relative": 0.001 },
+  "unallocatedSection": "X",
+  "sectors": [
+    { "id": "industry", "isic": ["B", "C"] },
+    { "id": "health_care", "isic": ["Q"] },
+    { "id": "agriculture", "isic": ["A"] },
+    { "id": "construction", "isic": ["F"] },
+    { "id": "education_science", "isic": ["P"] },
+    { "id": "transport", "isic": ["H"] },
+    { "id": "utilities", "isic": ["E"] },
+    { "id": "energy", "isic": ["D"] },
+    {
+      "id": "trade_services",
+      "isic": ["G", "I", "K", "L", "M", "N", "S", "T"]
+    },
+    { "id": "it_communications", "isic": ["J"] },
+    { "id": "public_admin", "isic": ["O", "U"] },
+    { "id": "culture_sport", "isic": ["R"] },
+    { "id": "ecology", "isic": [] }
+  ]
+}
