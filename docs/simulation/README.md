@@ -358,6 +358,126 @@ named region; the page itself never scrolls sideways.
 Not part of this spec: ranking or scoring, sensitivity analysis, saving or
 exporting a comparison, comparison history, comparing shared-link scenarios.
 
+## Datasets (spec 0029)
+
+Coefficients that describe the real world (for example employment by economic
+sector) come from **statistical datasets with a named source**, never from
+numbers invented for the model. The dataset layer holds them; no calculation
+reads a dataset yet (the sector workforce model is the next spec), so
+`DATASET_VERSION` stays `"none"`, and `MODEL_VERSION` and `REGISTRY_VERSION` are
+unchanged.
+
+**Rule.** No coefficient enters the model without either a dataset source (id,
+version, license, attribution) or an explicit **"scenario assumption"** label
+shown to the user.
+
+### How snapshots are made and versioned
+
+A dataset is a static JSON **snapshot in the repository**, imported at build
+time: `data/simulation/<dataset-id>/<version>.json` plus
+`<version>.manifest.json`. Nothing is downloaded or queried at runtime and the
+database is not involved. The version is the retrieval date (`YYYY-MM-DD`).
+
+A released snapshot is **immutable**. A refresh writes a new version next to the
+old one and never edits or overwrites it (the tool refuses to), so a saved
+scenario can always be reproduced from the version it recorded. Code in
+`lib/simulation/datasets/` (`getDataset(id, version?)`, default latest) stays
+pure: no network, React, Prisma or clock (the purity test covers it).
+
+The manifest records: `id`, `version`, `title`, `source` (name and publisher),
+`sourceUrl` (the exact API request), `indicator` code, `retrievedOn`, `unit`,
+the reference-year window and selection rule, the conservation tolerance,
+`license` (name, URL, terms URL and the note on how it was checked),
+`attribution`, `checksum` (SHA-256 of the data file), the countries left out
+with a reason, and the known `limitations`.
+
+### Refresh and verify
+
+```bash
+node scripts/simulation-datasets.mjs fetch ilostat-employment-by-sector
+node scripts/simulation-datasets.mjs verify
+```
+
+`fetch` downloads from ILOSTAT's documented public API (`rplumber.ilo.org`,
+no key), validates and normalizes the data and writes a new dated snapshot and
+manifest. Downloaded content is untrusted: only the expected columns, codes and
+plain non-negative numbers are accepted (anything else aborts the run), it is
+never evaluated or interpolated, the host is fixed, redirects and oversized
+responses are refused, and files are written only inside `data/simulation/`.
+After a refresh, review the diff, point `lib/simulation/datasets/datasets.ts` at
+the new version and, once a model reads the data, bump `DATASET_VERSION`.
+
+`verify` runs offline (and in the test suite): checksum, schema, finite
+non-negative values, reference year inside the window, no aggregates, the
+conservation check and the sector mapping (see below). It fails on the first
+inconsistent country rather than correcting it.
+
+### ilostat-employment-by-sector
+
+ILOSTAT indicator `EMP_TEMP_SEX_ECO_NB_A` (employment by sex and economic
+activity, annual, thousands of persons), total sexes, ISIC Rev. 4 sections A-U
+plus X (not classified) and the reported total. One row per country (ISO 3166-1
+alpha-3): the **latest valid reference year within the last 5 years of the
+retrieval date**, where valid means the total is reported and the sections plus
+X add up to it within the tolerance (the larger of 0.05 thousand and 0.1 % of
+the total). Countries with no such year are not in the snapshot and are listed
+with a reason in the manifest. Regions and income groups are excluded.
+
+Values are **persons employed in thousands, as ILOSTAT reports them. They are not
+full-time equivalents** and not hours worked. A section ILOSTAT does not report
+for a country is `null` (never 0). Values ILOSTAT flags as unreliable are kept
+and listed in the country's `unreliable` field.
+
+**Provenance and license.** Source: ILOSTAT, International Labour Organization
+(ILO). The ILO states that its databases and datasets published on or after
+3 May 2023 are covered by the **Creative Commons Attribution 4.0 (CC BY 4.0)**
+license (https://www.ilo.org/rights-and-permissions;
+https://creativecommons.org/licenses/by/4.0/), which allows reproduction,
+distribution and adaptation with credit to the ILO. Attribution (shown here and
+wherever the data is displayed):
+
+> Source: ILOSTAT, International Labour Organization (ILO), indicator
+> EMP_TEMP_SEX_ECO_NB_A (Employment by sex and economic activity),
+> https://ilostat.ilo.org/data/, licensed under CC BY 4.0. Retrieved on the
+> snapshot's `retrievedOn` date and regrouped into model sectors by Win-Win
+> Approach. Not endorsed by the ILO.
+
+### Sector mapping (ISIC Rev. 4 to model sectors)
+
+The table lives in `lib/simulation/datasets/isic-mapping.json` (typed access in
+`sectors.ts`); the dataset tool checks the same file.
+
+| Sector              | ISIC Rev. 4 sections       |
+| ------------------- | -------------------------- |
+| `agriculture`       | A                          |
+| `industry`          | B, C                       |
+| `energy`            | D                          |
+| `utilities`         | E (water, sewerage, waste) |
+| `construction`      | F                          |
+| `trade_services`    | G, I, K, L, M, N, S, T     |
+| `transport`         | H                          |
+| `it_communications` | J                          |
+| `public_admin`      | O, U                       |
+| `education_science` | P                          |
+| `health_care`       | Q                          |
+| `culture_sport`     | R                          |
+| `ecology`           | none (no reference data)   |
+
+Every section A-U belongs to exactly one sector (no gap, no double counting).
+X (not classified) is kept as `unallocated` and never put in a sector. Sector
+names are translation keys `simulation.sectors.<id>`.
+`sectorEmployment(country)` returns thousands of employed persons per sector,
+`unallocated` and `total`, and rejects a country whose sectors plus unallocated
+do not equal the total within the tolerance.
+
+**Two limitations.**
+
+1. `ecology` has **no reference data**: it is part of section E and cannot be
+   separated at section level. Its reference value is unavailable (`null`),
+   never 0.
+2. Science is part of section M and cannot be separated from `trade_services` at
+   this level.
+
 ## One combined effect
 
 Automation, AI, labor productivity and industrialization are not independent

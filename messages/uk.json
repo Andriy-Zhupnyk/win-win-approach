@@ -341,6 +341,21 @@
       "workingPeriod": "Виробничий період",
       "workFreePeriod": "Період, вільний від праці"
     },
+    "sectors": {
+      "industry": "Промисловість",
+      "health_care": "Охорона здоров'я",
+      "agriculture": "Сільське господарство",
+      "construction": "Будівництво",
+      "education_science": "Освіта і наука",
+      "transport": "Транспорт",
+      "utilities": "Комунальне господарство",
+      "energy": "Енергетика",
+      "trade_services": "Торгівля та послуги",
+      "it_communications": "ІТ і зв'язок",
+      "public_admin": "Державне управління",
+      "culture_sport": "Культура і спорт",
+      "ecology": "Екологія"
+    },
     "sections": {
       "demography": {
         "name": "Населення та демографія",

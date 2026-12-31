@@ -7,3 +7,4 @@ public/
 package-lock.json
 tests/fixtures/
 .local-uploads/
+data/simulation/

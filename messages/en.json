@@ -341,6 +341,21 @@
       "workingPeriod": "Working period",
       "workFreePeriod": "Work-free period"
     },
+    "sectors": {
+      "industry": "Industry",
+      "health_care": "Health care",
+      "agriculture": "Agriculture",
+      "construction": "Construction",
+      "education_science": "Education and science",
+      "transport": "Transport",
+      "utilities": "Utilities",
+      "energy": "Energy",
+      "trade_services": "Trade and services",
+      "it_communications": "IT and communications",
+      "public_admin": "Public administration",
+      "culture_sport": "Culture and sport",
+      "ecology": "Ecology"
+    },
     "sections": {
       "demography": {
         "name": "Population and demography",
