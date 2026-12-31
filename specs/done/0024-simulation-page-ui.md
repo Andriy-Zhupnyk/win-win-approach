@@ -1,6 +1,6 @@
 # 0024 — Simulation page (UI)
 
-**Status:** Active
+**Status:** Done (merged in #26)
 **Depends on:** 0023, 0016
 
 ## Context / why
