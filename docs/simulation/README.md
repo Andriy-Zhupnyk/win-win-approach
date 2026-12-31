@@ -358,7 +358,7 @@ named region; the page itself never scrolls sideways.
 Not part of this spec: ranking or scoring, sensitivity analysis, saving or
 exporting a comparison, comparison history, comparing shared-link scenarios.
 
-## Datasets (spec 0029)
+## Datasets (specs 0029, 0030)
 
 Coefficients that describe the real world (for example employment by economic
 sector) come from **statistical datasets with a named source**, never from
@@ -395,6 +395,7 @@ with a reason, and the known `limitations`.
 
 ```bash
 node scripts/simulation-datasets.mjs fetch ilostat-employment-by-sector
+node scripts/simulation-datasets.mjs fetch ilostat-employment-to-population
 node scripts/simulation-datasets.mjs verify
 ```
 
@@ -407,10 +408,12 @@ responses are refused, and files are written only inside `data/simulation/`.
 After a refresh, review the diff, point `lib/simulation/datasets/datasets.ts` at
 the new version and, once a model reads the data, bump `DATASET_VERSION`.
 
-`verify` runs offline (and in the test suite): checksum, schema, finite
-non-negative values, reference year inside the window, no aggregates, the
-conservation check and the sector mapping (see below). It fails on the first
-inconsistent country rather than correcting it.
+`verify` runs offline (and in the test suite) over **every** bundled dataset:
+checksum, schema, finite non-negative values (ratios within 0-100), reference
+year inside the window, no aggregates and, per dataset, the conservation check
+and sector mapping (employment by sector, see below). It fails on the first
+inconsistent country rather than correcting it. `fetch` refuses to overwrite an
+existing version of either dataset.
 
 ### ilostat-employment-by-sector
 
@@ -441,6 +444,48 @@ wherever the data is displayed):
 > https://ilostat.ilo.org/data/, licensed under CC BY 4.0. Retrieved on the
 > snapshot's `retrievedOn` date and regrouped into model sectors by Win-Win
 > Approach. Not endorsed by the ILO.
+
+### ilostat-employment-to-population
+
+ILOSTAT indicator `EMP_DWAP_SEX_AGE_RT_A` (employment-to-population ratio by sex
+and age, annual, %), **total sexes (`SEX_T`), age band `AGE_YTHADULT_YGE15`**
+(persons aged 15 and over). The ratio is **employed persons divided by the
+population aged 15 and over**, a percentage. One row per country (ISO 3166-1
+alpha-3, name): the **latest reference year with a value inside the same 5-year
+window** as the employment-by-sector dataset, the ratio as a **percentage
+(0-100)**, ILOSTAT's source id and observation flag (`B` break in series, `U`
+unreliable, otherwise `null`). Regions and income groups are excluded; countries
+with no value in the window (and ILO's non-ISO code `KOS`) are listed with a
+reason in the manifest.
+
+**Relation to employment by sector.** That dataset gives _numbers of persons_
+(thousands) per sector but no population; this one gives the missing
+denominator, the share of the population that is employed. The two are separate
+snapshots, so a country's **reference years can differ** (`referenceCountries()`
+returns both years per country) and the figures come from different series. The
+ratio is a national average over all sectors, not a sector-level ratio. Like the
+sector data it counts **persons employed, not full-time equivalents** and not
+hours worked.
+
+Helpers (`lib/simulation/datasets/employment-rate.ts`, pure, no model reads them
+yet, so `DATASET_VERSION` stays `"none"`):
+
+- `employmentRate(code)` returns `{ ok: true, fraction (0-1), year, source,
+flag }` or the typed `{ ok: false, error: "no_data", code }`.
+- `referenceCountries()` returns the countries present in **both** datasets,
+  sorted by code, as `{ code, name, employmentYear, rateYear }`: the only
+  countries the sector workforce model can use.
+
+**Provenance and license.** Same basis as above: ILOSTAT, ILO, CC BY 4.0
+(https://www.ilo.org/rights-and-permissions, checked again when this snapshot was
+retrieved; the ILO states datasets published on or after 3 May 2023 are covered
+and may be reproduced and redistributed with credit to the ILO). Attribution:
+
+> Source: ILOSTAT, International Labour Organization (ILO), indicator
+> EMP_DWAP_SEX_AGE_RT_A (Employment-to-population ratio by sex and age, %),
+> https://ilostat.ilo.org/data/, licensed under CC BY 4.0. Retrieved on the
+> snapshot's `retrievedOn` date and processed by Win-Win Approach. Not endorsed
+> by the ILO.
 
 ### Sector mapping (ISIC Rev. 4 to model sectors)
 

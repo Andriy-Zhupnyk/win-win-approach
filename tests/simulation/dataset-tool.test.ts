@@ -14,8 +14,11 @@ import {
   parseCountryNames,
   parseCsv,
   parseObservations,
+  parseRateObservations,
+  RATE_DATASET_ID,
   runFetch,
   selectCountries,
+  selectRateCountries,
   verifyAll,
   writeSnapshot,
 } from "../../scripts/lib/simulation-datasets.mjs";
@@ -410,5 +413,252 @@ describe("download and write safety", () => {
     expect(
       sign(original.replace('"unallocated":0.5', '"unallocated":null')),
     ).toMatch(/differ from the total/);
+  });
+});
+
+// ------------------------------------------------ spec 0030: ratio dataset --
+
+const RATE_ROW = (
+  area: string,
+  year: number,
+  value: string,
+  status = "",
+  source = "BA:1",
+) =>
+  `${area},${source},EMP_DWAP_SEX_AGE_RT,SEX_T,AGE_YTHADULT_YGE15,${year},${value},${status},,,`;
+
+describe("ratio parser: hostile input", () => {
+  it("parses plain percentages and empty values", () => {
+    const obs = parseRateObservations(
+      csv(RATE_ROW("AAA", 2024, "56.789"), RATE_ROW("BBB", 2024, "")),
+      WINDOW,
+    );
+    expect(obs.map((o) => o.value)).toEqual([56.789, null]);
+  });
+
+  it.each([
+    ["negative", "-5"],
+    ["NaN", "NaN"],
+    ["Infinity", "Infinity"],
+    ["formula", "=1+1"],
+    ["plus sign", "+5"],
+    ["exponent", "1e2"],
+    ["over 100", "100.5"],
+    ["far over 100", "5000"],
+  ])("rejects a %s value", (_name, value) => {
+    expect(() =>
+      parseRateObservations(csv(RATE_ROW("AAA", 2024, value)), WINDOW),
+    ).toThrow();
+  });
+
+  it("accepts the 0 and 100 limits", () => {
+    expect(
+      parseRateObservations(
+        csv(RATE_ROW("AAA", 2024, "0"), RATE_ROW("BBB", 2024, "100")),
+        WINDOW,
+      ).map((o) => o.value),
+    ).toEqual([0, 100]);
+  });
+
+  it("rejects extra columns, other indicators, sexes and age bands", () => {
+    expect(() => parseRateObservations(`${HEADER},extra\n`, WINDOW)).toThrow(
+      /Unexpected CSV columns/,
+    );
+    expect(() =>
+      parseRateObservations(
+        csv("AAA,BA:1,EMP_TEMP_SEX_ECO_NB,SEX_T,AGE_YTHADULT_YGE15,2024,1,,,,"),
+        WINDOW,
+      ),
+    ).toThrow(/indicator/);
+    expect(() =>
+      parseRateObservations(
+        csv("AAA,BA:1,EMP_DWAP_SEX_AGE_RT,SEX_F,AGE_YTHADULT_YGE15,2024,1,,,,"),
+        WINDOW,
+      ),
+    ).toThrow(/sex/);
+    expect(() =>
+      parseRateObservations(
+        csv(
+          "AAA,BA:1,EMP_DWAP_SEX_AGE_RT,SEX_T,AGE_YTHADULT_Y15-24,2024,1,,,,",
+        ),
+        WINDOW,
+      ),
+    ).toThrow(/age band/);
+  });
+
+  it("rejects formulas in code columns, bad years and oversized input", () => {
+    expect(() =>
+      parseRateObservations(csv(RATE_ROW("=AA", 2024, "1")), WINDOW),
+    ).toThrow(/ref_area/);
+    expect(() =>
+      parseRateObservations(csv(RATE_ROW("AAA", 2024, "1", "=1")), WINDOW),
+    ).toThrow(/obs_status/);
+    expect(() =>
+      parseRateObservations(csv(RATE_ROW("AAA", 2024, "1", "", "=BA")), WINDOW),
+    ).toThrow(/source/);
+    expect(() =>
+      parseRateObservations(csv(RATE_ROW("AAA", 1999, "1")), WINDOW),
+    ).toThrow(/window/);
+    const many = `${HEADER}\n${`${RATE_ROW("AAA", 2024, "1")}\n`.repeat(200_100)}`;
+    expect(() => parseRateObservations(many, WINDOW)).toThrow(/too many rows/);
+  });
+});
+
+describe("ratio country selection", () => {
+  const names = parseCountryNames(NAMES);
+
+  it("takes the latest year with a value, drops aggregates, keeps the flag", () => {
+    const observations = parseRateObservations(
+      csv(
+        RATE_ROW("AAA", 2022, "50"),
+        RATE_ROW("AAA", 2024, "55.5", "B"),
+        RATE_ROW("AAA", 2025, ""),
+        RATE_ROW("BBB", 2023, "60", "", "BA:2"),
+        RATE_ROW("BBB", 2023, "61", "", "BA:1"),
+        RATE_ROW("X01", 2024, "70"),
+      ),
+      WINDOW,
+    );
+    const { countries, excluded } = selectRateCountries({
+      observations,
+      names,
+    });
+    expect(countries).toEqual([
+      {
+        code: "AAA",
+        name: "Alpha",
+        year: 2024,
+        source: "BA:1",
+        ratio: 55.5,
+        flag: "B",
+      },
+      {
+        code: "BBB",
+        name: "Beta",
+        year: 2023,
+        source: "BA:1",
+        ratio: 61,
+        flag: null,
+      },
+    ]);
+    expect(excluded).toEqual([
+      { code: "CCC", name: "Gamma", reason: "no_value_in_window" },
+    ]);
+  });
+
+  it("rejects a duplicated observation and an unnamed area", () => {
+    expect(() =>
+      selectRateCountries({
+        observations: parseRateObservations(
+          csv(RATE_ROW("AAA", 2024, "1"), RATE_ROW("AAA", 2024, "2")),
+          WINDOW,
+        ),
+        names,
+      }),
+    ).toThrow(/Duplicate/);
+    expect(() =>
+      selectRateCountries({
+        observations: parseRateObservations(
+          csv(RATE_ROW("ZZZ", 2024, "1")),
+          WINDOW,
+        ),
+        names,
+      }),
+    ).toThrow(/No name/);
+  });
+});
+
+describe("ratio fetch and verify", () => {
+  const dirs: string[] = [];
+  const tmp = () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), "wwa-rate-"));
+    dirs.push(d);
+    return d;
+  };
+  afterEach(() => {
+    for (const d of dirs.splice(0))
+      fs.rmSync(d, { recursive: true, force: true });
+  });
+  const fetchFn = (async (url: string) =>
+    new Response(
+      url.includes("/metadata/")
+        ? NAMES
+        : url.includes("EMP_DWAP_SEX_AGE_RT_A")
+          ? csv(RATE_ROW("AAA", 2024, "55.5"), RATE_ROW("BBB", 2023, "60", "B"))
+          : csv(...country("AAA", 2024)),
+    )) as unknown as typeof fetch;
+  const run = (root: string, datasetId: string, retrievedOn = "2026-12-31") =>
+    runFetch({ root, mapping, retrievedOn, fetchFn, log: () => {}, datasetId });
+
+  it("writes a new valid snapshot next to the other dataset and never overwrites", async () => {
+    const root = tmp();
+    await run(root, DATASET_ID);
+    const { countries } = await run(root, RATE_DATASET_ID);
+    expect(countries).toHaveLength(2);
+    const result = verifyAll({ root, mapping });
+    expect(result.ok).toBe(true);
+    expect(result.checked).toHaveLength(2);
+    const file = path.join(root, RATE_DATASET_ID, "2026-12-31.json");
+    const before = fs.readFileSync(file, "utf8");
+    await expect(run(root, RATE_DATASET_ID)).rejects.toThrow(/already exists/);
+    expect(fs.readFileSync(file, "utf8")).toBe(before);
+    await run(root, RATE_DATASET_ID, "2027-01-02");
+    expect(fs.readFileSync(file, "utf8")).toBe(before);
+  });
+
+  it("refuses an unknown dataset id", async () => {
+    await expect(run(tmp(), "nope")).rejects.toThrow(/Unknown dataset/);
+  });
+
+  it("verify fails on a tampered file, aggregates, bad ratios, years and manifests", async () => {
+    const root = tmp();
+    await run(root, RATE_DATASET_ID);
+    const dir = path.join(root, RATE_DATASET_ID);
+    const dataFile = path.join(dir, "2026-12-31.json");
+    const manifestPath = path.join(dir, "2026-12-31.manifest.json");
+    const original = fs.readFileSync(dataFile, "utf8");
+    const originalManifest = fs.readFileSync(manifestPath, "utf8");
+
+    fs.writeFileSync(dataFile, original.replace('"ratio":55.5', '"ratio":56'));
+    expect(verifyAll({ root, mapping }).problems.join("\n")).toMatch(
+      /checksum/,
+    );
+
+    const manifest = JSON.parse(originalManifest);
+    // Re-sign the doctored data so only the content checks can catch it.
+    const sign = (text: string) => {
+      fs.writeFileSync(dataFile, text);
+      manifest.checksum = `sha256:${createHash("sha256").update(text).digest("hex")}`;
+      fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+      return verifyAll({ root, mapping }).problems.join("\n");
+    };
+    expect(sign(original)).toBe("");
+    expect(sign(original.replace('"code":"AAA"', '"code":"X01"'))).toMatch(
+      /aggregates/,
+    );
+    expect(sign(original.replace('"ratio":55.5', '"ratio":100.5'))).toMatch(
+      /ratio must be a number from 0 to 100/,
+    );
+    expect(sign(original.replace('"ratio":55.5', '"ratio":-1'))).toMatch(
+      /ratio must be/,
+    );
+    expect(sign(original.replace('"ratio":55.5', '"ratio":"55"'))).toMatch(
+      /ratio must be/,
+    );
+    expect(sign(original.replace('"year":2024', '"year":2010'))).toMatch(
+      /outside/,
+    );
+    expect(sign(original.replace('"flag":"B"', '"flag":"Z"'))).toMatch(
+      /bad flag/,
+    );
+    expect(
+      sign(original.replace('"flag":"B"', '"extra":1,"flag":"B"')),
+    ).toMatch(/unexpected fields/);
+    sign(original);
+    manifest.ageBand = "AGE_YTHADULT_Y15-24";
+    expect(sign(original)).toMatch(/ageBand/);
+    manifest.ageBand = "AGE_YTHADULT_YGE15";
+    delete manifest.license;
+    expect(sign(original)).toMatch(/manifest\.license/);
   });
 });

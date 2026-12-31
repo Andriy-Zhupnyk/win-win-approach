@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Simulation datasets (spec 0029).
+// Simulation datasets (specs 0029, 0030).
 //   node scripts/simulation-datasets.mjs fetch ilostat-employment-by-sector
+//   node scripts/simulation-datasets.mjs fetch ilostat-employment-to-population
 //   node scripts/simulation-datasets.mjs verify
 // `fetch` downloads from ILOSTAT's public API and writes a NEW dated snapshot
 // under data/simulation/; it never overwrites one. `verify` re-checks every
@@ -8,7 +9,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DATASET_ID, runFetch, verifyAll } from "./lib/simulation-datasets.mjs";
+import {
+  DATASET_IDS,
+  runFetch,
+  verifyAll,
+} from "./lib/simulation-datasets.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const root = path.join(repo, "data", "simulation");
@@ -29,12 +34,13 @@ if (command === "verify" && target === undefined) {
     console.error(result.problems.map((p) => `FAIL ${p}`).join("\n"));
     process.exit(1);
   }
-} else if (command === "fetch" && target === DATASET_ID) {
+} else if (command === "fetch" && DATASET_IDS.includes(target)) {
   const retrievedOn = new Date().toISOString().slice(0, 10);
   try {
     await runFetch({
       root,
       mapping,
+      datasetId: target,
       retrievedOn,
       fetchFn: fetch,
       log: console.log,
@@ -44,6 +50,8 @@ if (command === "verify" && target === undefined) {
     process.exit(1);
   }
 } else {
-  console.error(`Usage: simulation-datasets.mjs verify | fetch ${DATASET_ID}`);
+  console.error(
+    `Usage: simulation-datasets.mjs verify | fetch <${DATASET_IDS.join("|")}>`,
+  );
   process.exit(2);
 }

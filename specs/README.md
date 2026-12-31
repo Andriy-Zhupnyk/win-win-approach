@@ -49,37 +49,39 @@ A good spec:
 
 ## Current backlog (initial foundation + MVP features, in dependency order)
 
-| #    | Spec                                                    | Depends on       |
-| ---- | ------------------------------------------------------- | ---------------- |
-| 0001 | Project scaffold & quality gates                        | —                |
-| 0002 | Core domain model (Prisma schema)                       | 0001             |
-| 0003 | Auth & RBAC                                             | 0001, 0002       |
-| 0004 | i18n scaffold (uk/en)                                   | 0001             |
-| 0005 | Public Information page + version history               | 0002, 0004       |
-| 0006 | Personal account area                                   | 0003, 0004       |
-| 0007 | Admin content management panel                          | 0003, 0005       |
-| 0008 | Discussion module                                       | 0002, 0003, 0004 |
-| 0009 | Proposal workflow                                       | 0003, 0005, 0007 |
-| 0010 | Harness cost optimization                               | 0001             |
-| 0011 | Guard single-PUBLISHED index vs. drift                  | 0007             |
-| 0012 | E2E reliability and README refresh                      | 0009, 0010       |
-| 0013 | Logout not undone by in-flight requests                 | 0003, 0012       |
-| 0014 | Demo deployment and demo accounts                       | 0003, 0005, 0012 |
-| 0015 | Role management UI                                      | 0003, 0007, 0014 |
-| 0016 | Responsive layout                                       | 0005             |
-| 0017 | Rich text for the Information page                      | 0005, 0007       |
-| 0018 | Images in the Information page                          | 0017             |
-| 0019 | Import a Word (.docx) file (conditional)                | 0017, 0018       |
-| 0020 | Next.js security upgrade (16.4.3 to 16.4.6)             | —                |
-| 0021 | Word import keeps paragraph alignment                   | 0017, 0019       |
-| 0022 | Unique labels, edit current version, draft from archive | 0007, 0017, 0018 |
-| 0023 | Simulation engine and parameter registry (v0.1)         | 0004             |
-| 0024 | Simulation page (UI)                                    | 0023, 0016       |
-| 0025 | Simulation scenarios: save, share link, export          | 0003, 0023, 0024 |
-| 0026 | Simulation scenario comparison                          | 0024, 0025       |
-| 0027 | ESLint zero warnings, enforced                          | 0001             |
-| 0028 | Simulation page survives a storage failure              | 0025             |
-| 0029 | Simulation datasets: layer and ILOSTAT employment       | 0023, 0025       |
+| #    | Spec                                                    | Depends on            |
+| ---- | ------------------------------------------------------- | --------------------- |
+| 0001 | Project scaffold & quality gates                        | —                     |
+| 0002 | Core domain model (Prisma schema)                       | 0001                  |
+| 0003 | Auth & RBAC                                             | 0001, 0002            |
+| 0004 | i18n scaffold (uk/en)                                   | 0001                  |
+| 0005 | Public Information page + version history               | 0002, 0004            |
+| 0006 | Personal account area                                   | 0003, 0004            |
+| 0007 | Admin content management panel                          | 0003, 0005            |
+| 0008 | Discussion module                                       | 0002, 0003, 0004      |
+| 0009 | Proposal workflow                                       | 0003, 0005, 0007      |
+| 0010 | Harness cost optimization                               | 0001                  |
+| 0011 | Guard single-PUBLISHED index vs. drift                  | 0007                  |
+| 0012 | E2E reliability and README refresh                      | 0009, 0010            |
+| 0013 | Logout not undone by in-flight requests                 | 0003, 0012            |
+| 0014 | Demo deployment and demo accounts                       | 0003, 0005, 0012      |
+| 0015 | Role management UI                                      | 0003, 0007, 0014      |
+| 0016 | Responsive layout                                       | 0005                  |
+| 0017 | Rich text for the Information page                      | 0005, 0007            |
+| 0018 | Images in the Information page                          | 0017                  |
+| 0019 | Import a Word (.docx) file (conditional)                | 0017, 0018            |
+| 0020 | Next.js security upgrade (16.4.3 to 16.4.6)             | —                     |
+| 0021 | Word import keeps paragraph alignment                   | 0017, 0019            |
+| 0022 | Unique labels, edit current version, draft from archive | 0007, 0017, 0018      |
+| 0023 | Simulation engine and parameter registry (v0.1)         | 0004                  |
+| 0024 | Simulation page (UI)                                    | 0023, 0016            |
+| 0025 | Simulation scenarios: save, share link, export          | 0003, 0023, 0024      |
+| 0026 | Simulation scenario comparison                          | 0024, 0025            |
+| 0027 | ESLint zero warnings, enforced                          | 0001                  |
+| 0028 | Simulation page survives a storage failure              | 0025                  |
+| 0029 | Simulation datasets: layer and ILOSTAT employment       | 0023, 0025            |
+| 0030 | Simulation dataset: employment-to-population ratio      | 0029                  |
+| 0031 | Simulation sector workforce model (v0.2)                | 0023-0026, 0029, 0030 |
 
 0001–0004 are foundation work and should be done in roughly that order before
 any MVP feature spec starts, since every later spec depends on at least one
