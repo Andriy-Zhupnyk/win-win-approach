@@ -1,6 +1,6 @@
 # 0031 — Sector workforce model (v0.2)
 
-**Status:** Active
+**Status:** Done (merged in #33)
 **Depends on:** 0023, 0024, 0025, 0026, 0029, 0030
 
 ## Context / why
