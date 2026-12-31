@@ -24,7 +24,7 @@ function fakeDb(existing: Record<string, Role> = {}) {
     const role = existing[args.where.email];
     return role ? { role } : null;
   });
-  const upsert = vi.fn(async (_args: unknown) => ({}));
+  const upsert = vi.fn<(args: unknown) => Promise<object>>(async () => ({}));
   const db = { user: { findUnique, upsert } } as unknown as DemoSeedDb;
   return { db, findUnique, upsert };
 }
@@ -57,7 +57,9 @@ describe("seedDemoAccounts", () => {
 
   it("upserts member and expert with a hash of the password, never the password", async () => {
     const { db, upsert } = fakeDb();
-    const hash = vi.fn(async (_p: string, _c: number) => "HASHED");
+    const hash = vi.fn<(password: string, cost: number) => Promise<string>>(
+      async () => "HASHED",
+    );
 
     const emails = await seedDemoAccounts(db, PASSWORD, hash);
 

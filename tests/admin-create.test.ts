@@ -37,8 +37,12 @@ function makeDeps(overrides: Partial<AdminCreateDeps> = {}) {
     askSecret: vi.fn(async () => secretAnswers.shift() ?? ""),
     confirm: vi.fn(async () => true),
   };
-  const upsertAdmin = vi.fn(async (_input: unknown) => ({ created: true }));
-  const hash = vi.fn(async (_password: string, _cost: number) => "HASHED");
+  const upsertAdmin = vi.fn<(input: unknown) => Promise<{ created: boolean }>>(
+    async () => ({ created: true }),
+  );
+  const hash = vi.fn<(password: string, cost: number) => Promise<string>>(
+    async () => "HASHED",
+  );
   const deps: AdminCreateDeps = {
     argv: ["Owner@Example.invalid"],
     env: { DATABASE_URL: DB_URL },
@@ -200,7 +204,7 @@ describe("runAdminCreate", () => {
 
 describe("prismaUpsertAdmin", () => {
   it("forces the ADMIN role on create and update, and reports whether it created", async () => {
-    const upsert = vi.fn(async (_args: unknown) => ({}));
+    const upsert = vi.fn<(args: unknown) => Promise<object>>(async () => ({}));
     const findUnique = vi.fn();
     const run = prismaUpsertAdmin({
       user: { findUnique, upsert },
