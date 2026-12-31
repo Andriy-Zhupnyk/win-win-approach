@@ -331,5 +331,176 @@
       "bodyTooLong": "Proposal text must be at most {max} characters.",
       "versionNotFound": "The selected Information version does not exist."
     }
+  },
+  "simulation": {
+    "title": "Simulation",
+    "terms": {
+      "simulation": "Simulation",
+      "necessaryWork": "Period of necessary work",
+      "workingPeriod": "Working period",
+      "workFreePeriod": "Work-free period"
+    },
+    "sections": {
+      "demography": {
+        "name": "Population and demography",
+        "description": "How many people live in the modeled society and how long."
+      },
+      "natural_resources": {
+        "name": "Natural resources",
+        "description": "Planned: available resources and their limits."
+      },
+      "needs": {
+        "name": "Needs and standard of living",
+        "description": "Planned: what people need and the standard of living to be met."
+      },
+      "distribution": {
+        "name": "Resource distribution",
+        "description": "Planned: how resources reach people."
+      },
+      "production": {
+        "name": "Production, technology and automation",
+        "description": "Planned: labor productivity and the combined effect of technology."
+      },
+      "economy": {
+        "name": "Economic structure",
+        "description": "Planned: how the economy is divided into sectors."
+      },
+      "labor": {
+        "name": "Labor and vocational education",
+        "description": "How much work society needs and who is available to do it."
+      },
+      "governance": {
+        "name": "Governance",
+        "description": "Planned: how decisions are made and carried out."
+      },
+      "climate": {
+        "name": "Climate and environment",
+        "description": "Planned: environmental limits and impact."
+      },
+      "monetary": {
+        "name": "Monetary system",
+        "description": "Planned: money, prices and finances."
+      },
+      "transition": {
+        "name": "Initial infrastructure and transition",
+        "description": "Planned: what must be built to start and how the transition goes."
+      }
+    },
+    "units": {
+      "people": "people",
+      "years": "years",
+      "percent": "%",
+      "percent_of_population": "% of population"
+    },
+    "params": {
+      "demography_population_total": {
+        "name": "Total population",
+        "description": "Number of people in the modeled society. A scenario assumption, not a statistic of any real country."
+      },
+      "demography_life_expectancy": {
+        "name": "Life expectancy",
+        "description": "Average length of life in years. A scenario assumption, not a statistic."
+      },
+      "demography_working_start_age": {
+        "name": "Working start age",
+        "description": "Age at which a person can start working. A scenario assumption, not a statistic."
+      },
+      "demography_children_share": {
+        "name": "Children share",
+        "description": "Share of the population that are children. Used only to split the population into age groups; it does not change the period of necessary work in this version. A scenario assumption, not a statistic."
+      },
+      "demography_elderly_share": {
+        "name": "Elderly share",
+        "description": "Share of the population aged 65 and over. Used only to split the population into age groups; it does not change the period of necessary work in this version. A scenario assumption, not a statistic."
+      },
+      "labor_required_fte_share": {
+        "name": "Required workforce (FTE share)",
+        "description": "Full-time-equivalent workers the society needs, as a share of the population. In this version it is entered directly; later it will be calculated from needs and labor productivity. A scenario assumption, not a statistic."
+      },
+      "labor_availability": {
+        "name": "Availability for work",
+        "description": "Share of people of working age who are able and available to work. A scenario assumption, not a statistic."
+      },
+      "labor_vocational_education_years": {
+        "name": "Vocational education",
+        "description": "Years of vocational education that count toward the period of necessary work. A scenario assumption, not a statistic."
+      },
+      "labor_target_period_years": {
+        "name": "Target period",
+        "description": "The period of necessary work you want to reach, in years. Used only to tell whether the target is met."
+      },
+      "labor_upper_working_age_reference": {
+        "name": "Upper working age (reference)",
+        "description": "Reference age that ends the traditional working life. Minus the working start age, it gives the reference threshold (49 years with 65 and 16). A scenario assumption, not a statistic."
+      }
+    },
+    "ratings": {
+      "critical": {
+        "name": "Critical",
+        "description": "The period of necessary work is above the reference threshold."
+      },
+      "long": {
+        "name": "Long",
+        "description": "More than 40 years, within the reference threshold."
+      },
+      "initial": {
+        "name": "Initial",
+        "description": "More than 30 and up to 40 years."
+      },
+      "intermediate": {
+        "name": "Intermediate",
+        "description": "More than 20 and up to 30 years."
+      },
+      "high_potential": {
+        "name": "High potential",
+        "description": "More than 10 and up to 20 years."
+      },
+      "target_gs": {
+        "name": "Target GS",
+        "description": "From 5 to 10 years."
+      },
+      "beyond_target": {
+        "name": "Beyond target",
+        "description": "Less than 5 years."
+      }
+    },
+    "warnings": {
+      "exceeds_reference_period": "The period of necessary work ({period} years) exceeds the reference threshold of {threshold} years.",
+      "target_not_met": "The period of necessary work ({period} years) is longer than the target of {target} years.",
+      "infeasible_exceeds_lifespan": "Infeasible: the necessary work ({period} years) does not fit into the {available} years between the working start age and life expectancy.",
+      "infeasible_no_available_workforce": "Infeasible: there is no available workforce, so the required work cannot be done.",
+      "uncalibrated_assumptions": "All values are uncalibrated scenario assumptions, not statistics of any real country.",
+      "simplified_model": "This is a simplified model. A short period of necessary work does not prove that the scenario is realizable."
+    },
+    "assumptions": {
+      "scenario_values_not_statistics": "Every parameter is a scenario assumption, not statistics of a real country.",
+      "stable_population": "The population is stable: each year's cohort equals the population divided by life expectancy.",
+      "fte_share_is_input": "The required workforce (FTE share) is entered directly; it is not yet derived from needs and productivity.",
+      "education_counts_as_necessary_work": "Vocational education years are counted as part of the period of necessary work."
+    },
+    "limitations": {
+      "no_sectors": "No sector breakdown of the workforce.",
+      "no_resources": "No natural resources or their limits.",
+      "no_finances": "No money, prices or finances.",
+      "no_mortality": "No mortality before the end of life expectancy and no changing age structure.",
+      "no_transition_investment": "No investment or time needed for the transition.",
+      "no_proof_of_feasibility": "The model checks arithmetic only and does not prove that the scenario can be realized."
+    },
+    "unavailable": {
+      "sector_workforce": "Workforce by sector",
+      "resource_shortages": "Resource shortages",
+      "minimum_population": "Minimum population",
+      "minimum_workforce": "Minimum workforce",
+      "initial_infrastructure": "Initial infrastructure",
+      "sustainability_indicators": "Sustainability indicators",
+      "limiting_factors": "Ranking of limiting factors"
+    },
+    "unavailableReasons": {
+      "no_sector_model": "This version has no model of economic sectors.",
+      "no_resource_model": "This version has no model of natural resources.",
+      "no_demography_model": "This version has no detailed demographic model.",
+      "no_transition_model": "This version has no model of the transition.",
+      "no_sensitivity_analysis": "This version has no sensitivity analysis."
+    }
   }
 }
