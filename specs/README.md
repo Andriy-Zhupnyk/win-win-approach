@@ -77,6 +77,8 @@ A good spec:
 | 0024 | Simulation page (UI)                                    | 0023, 0016       |
 | 0025 | Simulation scenarios: save, share link, export          | 0003, 0023, 0024 |
 | 0026 | Simulation scenario comparison                          | 0024, 0025       |
+| 0027 | ESLint zero warnings, enforced                          | 0001             |
+| 0028 | Simulation page survives a storage failure              | 0025             |
 
 0001–0004 are foundation work and should be done in roughly that order before
 any MVP feature spec starts, since every later spec depends on at least one
