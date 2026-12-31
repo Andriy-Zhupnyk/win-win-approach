@@ -661,6 +661,8 @@
         "sharedOff": "Sharing is off. The old link no longer works.",
         "openedFromLink": "Opened from a shared link: \"{name}\". It is not saved to your scenarios.",
         "versionMismatch": "This result was calculated with model version {stored}; the current version is {current}. Running the simulation again uses the current model.",
+        "unavailableNotice": "Saved scenarios are temporarily unavailable. The simulator still works, but you cannot save, load, share or compare scenarios right now.",
+        "sharedUnavailable": "This shared scenario could not be loaded right now, so the simulator opened with default values. Try the link again later.",
         "exportHeading": "Export",
         "exportJson": "Export JSON",
         "exportCsv": "Export CSV",
@@ -673,6 +675,7 @@
           "limit_reached": "You can keep at most {max} scenarios. Delete one to save another.",
           "invalid_input": "The settings are not valid. Fix the marked values first.",
           "invalid_request": "The request was not understood. Reload the page and try again.",
+          "unavailable": "Saved scenarios are temporarily unavailable. Your values are kept; try again later.",
           "failed": "Something went wrong. Try again."
         }
       },

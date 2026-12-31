@@ -61,6 +61,10 @@ export type SimulationWorkbenchProps = {
   scenarios?: ScenarioSummary[];
   /** A scenario opened from a share link; never tied to the viewer's own. */
   sharedScenario?: SharedScenario | null;
+  /** The viewer's scenarios could not be read: no panel, a notice instead. */
+  scenariosUnavailable?: boolean;
+  /** `?shared=` was given but the database could not be read right now. */
+  sharedUnavailable?: boolean;
   /** Shown to visitors instead of the scenarios panel. */
   loginPrompt?: ReactNode;
 };
@@ -74,6 +78,8 @@ export function SimulationWorkbench({
   loggedIn = false,
   scenarios = [],
   sharedScenario = null,
+  scenariosUnavailable = false,
+  sharedUnavailable = false,
   loginPrompt = null,
 }: SimulationWorkbenchProps = {}) {
   const t = useTranslations();
@@ -373,7 +379,15 @@ export function SimulationWorkbench({
               </button>
             </div>
           </div>
-          {loggedIn ? (
+          {loggedIn && scenariosUnavailable ? (
+            <p
+              role="status"
+              className="mt-6 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+              data-testid="scenarios-unavailable"
+            >
+              {t("simulation.page.scenarios.unavailableNotice")}
+            </p>
+          ) : loggedIn ? (
             <ScenariosPanel
               values={values}
               initialScenarios={scenarios}
@@ -421,6 +435,14 @@ export function SimulationWorkbench({
             </div>
           ) : null}
           <div role="status" className="mt-3 grid gap-3 empty:hidden">
+            {sharedUnavailable ? (
+              <p
+                className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+                data-testid="shared-unavailable-notice"
+              >
+                {t("simulation.page.scenarios.sharedUnavailable")}
+              </p>
+            ) : null}
             {sharedScenario ? (
               <p
                 className="rounded border border-zinc-300 p-3 text-sm dark:border-zinc-700"

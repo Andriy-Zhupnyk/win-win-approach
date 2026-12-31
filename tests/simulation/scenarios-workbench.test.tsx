@@ -437,3 +437,64 @@ describe("Ukrainian", () => {
     expect(screen.getByText("Мої сценарії")).toBeInTheDocument();
   });
 });
+
+describe("scenario storage unavailable (spec 0028)", () => {
+  it("replaces the panel with a notice; Run and export still work", () => {
+    renderWithIntl(
+      <SimulationWorkbench loggedIn scenariosUnavailable scenarios={[]} />,
+    );
+    expect(screen.getByTestId("scenarios-unavailable")).toHaveTextContent(
+      /temporarily unavailable/i,
+    );
+    expect(screen.getByTestId("scenarios-unavailable")).toHaveAttribute(
+      "role",
+      "status",
+    );
+    expect(screen.queryByTestId("scenarios-panel")).toBeNull();
+    for (const label of [/save/i, /load/i, /share/i, /compare/i]) {
+      expect(screen.queryByRole("button", { name: label })).toBeNull();
+    }
+    click("Run simulation");
+    expect(screen.queryByTestId("empty")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Export JSON" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the shared-link notice and opens with defaults", () => {
+    renderWithIntl(<SimulationWorkbench sharedUnavailable />);
+    expect(screen.getByTestId("shared-unavailable-notice")).toHaveTextContent(
+      /could not be loaded/i,
+    );
+    expect(screen.queryByTestId("shared-notice")).toBeNull();
+    expect(screen.getByTestId("empty")).toBeInTheDocument();
+  });
+
+  it("shows no outage notice when nothing is unavailable", () => {
+    renderWithIntl(<SimulationWorkbench loggedIn />);
+    expect(screen.queryByTestId("scenarios-unavailable")).toBeNull();
+    expect(screen.queryByTestId("shared-unavailable-notice")).toBeNull();
+  });
+});
+
+describe("unavailable action result", () => {
+  it("shows the translated message and keeps the typed values", async () => {
+    actions.saveScenario.mockResolvedValue({
+      ok: false,
+      error: "unavailable",
+    });
+    renderWithIntl(<SimulationWorkbench loggedIn />);
+    setValue("Life expectancy", "81");
+    fireEvent.change(screen.getByLabelText("Scenario name"), {
+      target: { value: "Plan" },
+    });
+    click("Save scenario");
+    await waitFor(() =>
+      expect(screen.getByTestId("scenarios-status")).toHaveTextContent(
+        /temporarily unavailable/i,
+      ),
+    );
+    expect(input("Life expectancy")).toHaveValue(81);
+    expect(screen.getByLabelText("Scenario name")).toHaveValue("Plan");
+  });
+});
