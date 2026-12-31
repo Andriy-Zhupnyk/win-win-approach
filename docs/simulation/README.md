@@ -188,11 +188,12 @@ the fixture changing.
 
 ## User interface
 
-The public page is `app/[locale]/simulation/page.tsx` (spec 0024): no login,
-no database, no server action. `components/simulation/simulation-workbench.tsx`
+The public page is `app/[locale]/simulation/page.tsx` (spec 0024). Anyone can
+use it without logging in: `components/simulation/simulation-workbench.tsx`
 holds the state and calls `resolveInput` and `runSimulation` in the browser
-(both are pure). Nothing is persisted: reloading the page resets everything.
-Saving, loading, sharing, export and comparison come in later specs.
+(both are pure). Unsaved values are lost on reload. Since spec 0025 the page is
+dynamic (it reads the session and the database) so that logged-in users can
+save scenarios, see "Saved scenarios" below. Comparison comes in a later spec.
 
 How the page is built from the registry:
 
@@ -225,6 +226,58 @@ recommendations, and the other scenario templates from the task (they need
 parameters that do not exist). Unavailable results are listed with a reason and
 no numbers. In Research mode the full assumptions list is expanded, but it
 only exists after the first run because it is part of the engine result.
+
+## Saved scenarios (spec 0025)
+
+Members, experts and administrators can keep scenarios; visitors see a prompt to
+log in and nothing else changes for them.
+
+**What is stored.** One `SimulationScenario` row per scenario: owner, name
+(1 to 120 characters, trimmed, duplicates allowed), the complete resolved
+`input` (registry parameter ids only), the engine `result` for it,
+`modelVersion`, `registryVersion`, `datasetVersion` (`DATASET_VERSION`,
+`"none"` while the model uses no datasets), `computedAt`, and the sharing state.
+A user may keep at most 100 scenarios. The server computes everything: a
+client-supplied result, version or date is never read. The `input` and
+`result` columns hold the value as a JSON **string** (see
+`encodeJson` in `lib/simulation-scenarios.ts`), not a nested object, because
+Prisma's query engine parses JSON numbers with less than full double precision
+and a nested object would not come back identical to the engine's output.
+
+**Reproducibility rule.** A scenario is reproducible from its input plus the
+model, registry and dataset versions. A stored result is **never recomputed
+silently**: loading shows the stored result as it was, and duplicating copies the
+original calculation. Recomputation (the Run button, or Update) always uses the
+**current** model. When a loaded result's model version differs from the current
+one, the page says so and keeps the stored result until the user runs again.
+Whoever changes the model bumps `MODEL_VERSION` / `REGISTRY_VERSION` (see "How to
+add a parameter"), which is what makes old scenarios identifiable.
+
+**Sharing.** A scenario is private by default. Turning sharing on creates an
+unguessable token (24 random bytes, base64url) and the link
+`/<locale>/simulation/shared/<token>`: a public, read-only page with the name,
+the author's display name (never email or id), the saved date, the three
+versions, the input values and the stored result, marked `noindex`. "Open in
+simulator" (`/simulation?shared=<token>`) loads those values into the editable
+workbench for anyone; it never saves to the owner's scenario. Turning sharing
+off deletes the token, so the link 404s, and a later re-share gets a new token.
+An unknown, unshared or revoked token is a plain 404.
+
+**Export.** Logged-in users get "Export JSON" and "Export CSV" once a result is
+on screen. Both are built in the browser by the pure functions in
+`lib/simulation/export.ts` for the **displayed run** (not necessarily a saved
+one). JSON has the keys `name`, `modelVersion`, `registryVersion`,
+`datasetVersion`, `input` (registry order) and `result`. CSV has the header
+`section,id,value` with `meta` rows (name and the three versions), one `input`
+row per parameter id and the headline `result` rows (status, rating, necessary
+work, end age, work-free years, free life share, FTE, people required, annual
+cohort), all with stable English ids. A scenario name that starts with `=`, `+`,
+`-`, `@`, a tab or a carriage return is prefixed with `'` so a spreadsheet does
+not run it as a formula. The file name is a slug of the scenario name, or
+`simulation`.
+
+Not part of this spec: publishing to a gallery, discussions about scenarios,
+forks between users and scenario comparison.
 
 ## One combined effect
 

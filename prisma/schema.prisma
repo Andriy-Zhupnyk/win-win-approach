@@ -76,6 +76,8 @@ model User {
   posts              Post[]               @relation("PostAuthor")
   submittedProposals Proposal[]           @relation("ProposalSubmittedBy")
   reviewedProposals  Proposal[]           @relation("ProposalReviewedBy")
+
+  simulationScenarios SimulationScenario[]
 }
 
 /// Auth.js (NextAuth v5) Prisma adapter tables — see spec 0003. The MVP only
@@ -212,4 +214,29 @@ model Proposal {
   reviewedAt      DateTime?
 
   @@index([status])
+}
+
+/// A saved Simulation scenario (spec 0025): the exact validated input, the
+/// engine result for it and the versions it was calculated with, so it can be
+/// reproduced later. `input` and `result` are written only by the server
+/// (lib/simulation-scenarios.ts); `shareToken` is non-null only while the
+/// scenario is shared by link.
+model SimulationScenario {
+  id              String   @id @default(cuid())
+  ownerId         String
+  owner           User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  // 1-120 characters, enforced in code (lib/simulation-scenario-limits.ts).
+  name            String
+  input           Json
+  result          Json
+  modelVersion    String
+  registryVersion String
+  datasetVersion  String
+  computedAt      DateTime
+  shareToken      String?  @unique
+  isShared        Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([ownerId, updatedAt])
 }

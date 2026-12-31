@@ -1,17 +1,34 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { LoginPrompt } from "@/components/login-prompt";
 import { SimulationWorkbench } from "@/components/simulation/simulation-workbench";
+import { auth } from "@/lib/auth";
+import { can, ROLES } from "@/lib/rbac";
+import { getSharedScenario, listMyScenarios } from "@/lib/simulation-scenarios";
 
-// Public Simulation page (spec 0024): no login, no database, no server
-// action. The model runs in the browser, so this page is static.
+// Simulation page. The model still runs in the browser (spec 0024), but the
+// page reads the session and the database (spec 0025): a logged-in viewer
+// gets their saved scenarios, and `?shared=<token>` opens a link-shared one.
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("simulation.page");
   return { title: t("title") };
 }
 
-export default async function SimulationPage() {
+export default async function SimulationPage({
+  searchParams,
+}: PageProps<"/[locale]/simulation">) {
   const t = await getTranslations("simulation.page");
+  const session = await auth();
+  const loggedIn = can(session, ROLES);
+  const { shared } = await searchParams;
+  const token = typeof shared === "string" ? shared : "";
+
+  const [scenarios, sharedScenario] = await Promise.all([
+    loggedIn ? listMyScenarios(session!.user!.id) : [],
+    token ? getSharedScenario(token) : null,
+  ]);
 
   return (
     <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-10 sm:px-6">
@@ -21,7 +38,12 @@ export default async function SimulationPage() {
       <p className="mt-3 max-w-3xl text-zinc-600 dark:text-zinc-400">
         {t("intro")}
       </p>
-      <SimulationWorkbench />
+      <SimulationWorkbench
+        loggedIn={loggedIn}
+        scenarios={scenarios}
+        sharedScenario={sharedScenario}
+        loginPrompt={<LoginPrompt message={t("scenarios.loginPrompt")} />}
+      />
     </main>
   );
 }
