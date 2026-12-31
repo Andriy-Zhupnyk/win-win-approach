@@ -1,6 +1,6 @@
 # 0028 — Simulation page survives a scenario-storage failure
 
-**Status:** Active
+**Status:** Done (merged in #30)
 **Depends on:** 0025
 
 ## Context / why
