@@ -1,6 +1,6 @@
 # 0025 — Saving scenarios, share links and export
 
-**Status:** Active
+**Status:** Done (merged in #27)
 **Depends on:** 0003, 0023, 0024
 
 ## Context / why
